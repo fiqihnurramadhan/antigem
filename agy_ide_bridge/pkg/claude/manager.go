@@ -343,6 +343,12 @@ func (s *Session) Configure(o SpawnOptions) {
 func (s *Session) Write(line []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// a process that is being stopped to start again on other settings would take the prompt with it: wait for its end
+	for deadline := time.Now().Add(8 * time.Second); s.quietExit && s.cmd != nil && time.Now().Before(deadline); {
+		s.mu.Unlock()
+		time.Sleep(20 * time.Millisecond)
+		s.mu.Lock()
+	}
 	if s.cmd == nil {
 		if err := s.spawnLocked(); err != nil {
 			return err

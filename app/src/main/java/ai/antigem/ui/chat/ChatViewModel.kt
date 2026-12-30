@@ -2560,7 +2560,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val available = when (c.agent) {
             AgentKind.AGY -> systemConnectionState.value.canSend
             AgentKind.CLAUDE -> claudeAccount.state.value.withCustomModels(
-                ai.antigem.data.agent.claude.ClaudeChatBackend.providerOf(claudeBackend.selectedModelId.value).isNotBlank()
+                ai.antigem.data.agent.claude.ClaudeChatBackend.providerOf(claudeBackend.selectedModelId.value).isNotBlank() ||
+                    claudeBackend.otherAccount(c.id) != null
             ) == ai.antigem.data.agent.claude.ClaudeStatus.READY
             AgentKind.CODEX -> codexBackend.state.value.withCustomModels(
                 ai.antigem.data.agent.codex.codexProviderOf(codexBackend.selectedModelId.value).isNotBlank()
@@ -2684,7 +2685,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 store.currentConversation, isCurrentChatActivelyRunning, isCurrentChatBackgroundActive,
                 isStreaming, agentLoading, conversationError, queuedMessages, selectedModelId, enabledAgents,
                 systemConnectionState, agyBackend.isReconnecting, agyBackend.refreshingRead, agyBackend.readFailed, agyBackend.pendingSendChat, pendingApprovals,
-                claudeAccount.state, claudeBackend.pendingPermissions, claudeBackend.isCompacting,
+                claudeAccount.state, claudeBackend.chatAccounts, claudeBackend.pendingPermissions, claudeBackend.isCompacting,
                 openCodeBackend.state, openCodeBackend.pendingPermissions, openCodeBackend.compactingChat, codexBackend.state,
                 codexBackend.pendingApprovals, dshBackend.state, dshBackend.pendingApprovals,
                 localBackend.state, localBackend.engineBusy,
@@ -2717,6 +2718,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         claudeAccount.onAccountSwitched = {
             claudeBackend.dropLiveRateLimits()
             claudeConfig.onAccountSwitched()
+            viewModelScope.launch { claudeBackend.refreshSessions() }
+        }
+        claudeAccount.onAccountRemoved = { name ->
+            // forget what the app keeps for its chats, and leave the one that is open
+            claudeBackend.chatsOf(name).forEach(::deleteConversation)
             viewModelScope.launch { claudeBackend.refreshSessions() }
         }
         claudeBackend.activeAccount = { claudeAccount.activeAccount?.name }

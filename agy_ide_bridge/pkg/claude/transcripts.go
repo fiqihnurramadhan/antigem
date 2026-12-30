@@ -617,11 +617,7 @@ func (m *Manager) DeleteSession(id string) error {
 	if s != nil {
 		s.KillAndWait(6 * time.Second)
 	}
-	m.removeAttachments(id)
-	m.removeCrewFiles(id)
-	m.clearRewind(id)
-	m.rememberSessionModel(id, "")
-	_ = m.SetSessionArchived(id, false)
+	m.forgetChat(id)
 	path := m.FindTranscript(id)
 	if path == "" {
 		return nil
@@ -629,6 +625,15 @@ func (m *Manager) DeleteSession(id string) error {
 	_ = m.forgetSubagentTitles(subagentIDsOf(path))
 	_ = os.RemoveAll(strings.TrimSuffix(path, ".jsonl"))
 	return os.Remove(path)
+}
+
+// forgetChat deletes what the bridge keeps for a chat outside its transcript's folder.
+func (m *Manager) forgetChat(id string) {
+	m.removeAttachments(id)
+	m.removeCrewFiles(id)
+	m.clearRewind(id)
+	m.rememberSessionModel(id, "")
+	_ = m.SetSessionArchived(id, false)
 }
 
 // RenameSession appends a custom-title entry, the same way the CLI's /rename does (a subagent: see renameSubagent).

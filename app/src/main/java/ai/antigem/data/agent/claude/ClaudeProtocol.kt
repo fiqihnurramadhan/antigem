@@ -533,6 +533,10 @@ data class ClaudeAccount(
     }
 }
 
+/** Another account signed in as the same person in the same organization: the browser was still signed in to that one. */
+fun List<ClaudeAccount>.sameSignInAs(account: ClaudeAccount): ClaudeAccount? = if (!account.signed_in || account.email.isNullOrBlank()) null else
+    find { it.name != account.name && it.signed_in && it.email.equals(account.email, ignoreCase = true) && it.organization == account.organization }
+
 @Serializable
 data class ClaudeAccountsResponse(
     val success: Boolean = false,

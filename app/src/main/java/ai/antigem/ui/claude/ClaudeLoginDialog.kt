@@ -93,6 +93,7 @@ fun ClaudeLoginDialog(account: ClaudeAccountManager, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (accounts.size > 1) accounts.find { it.active }?.let {
                     Text(L.claude.accountsCard.accountName(it.label), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(L.claude.accountsCard.browserHint, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
                 }
                 val l = login
                 if (l == null) {
@@ -132,6 +133,14 @@ fun ClaudeLoginDialog(account: ClaudeAccountManager, onDismiss: () -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         Text(L.claude.login.openTheSignInPageAgain)
                     }
+                    // for a private tab, where the browser is not signed in to the other account
+                    if (accounts.size > 1) OutlinedButton(
+                        onClick = {
+                            if (ai.antigem.data.clipboard.SafeClipboard.copy(context, "Claude", if (useCode) l.manual_url else l.automatic_url))
+                                ai.antigem.ui.components.AppToastHelper.showToast(L.dsh.chatUi.linkCopied, ai.antigem.ui.components.ChatToastType.SUCCESS)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(L.desktopRender.copyLink) }
                     Spacer(Modifier.height(2.dp))
                     if (!useCode) {
                         TextButton(onClick = {

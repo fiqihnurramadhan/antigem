@@ -246,7 +246,8 @@ fun ClaudeModelPicker(
     }
 
     // Claude's own models need the Claude login; the providers' models only their key
-    val signedOut = accountState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT
+    val signedOut = accountState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT &&
+        backend.otherAccount(backend.currentConversation.value?.id) == null
     val allRows = when {
         signedOut || apiModelsOnly -> emptyList()
         models.isNotEmpty() -> models.map { Triple(it.value, it.displayName.ifBlank { it.value }, it.description) }

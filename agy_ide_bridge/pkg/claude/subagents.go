@@ -57,6 +57,7 @@ func (m *Manager) findSubagentTranscript(id string) string {
 
 // listSubagents returns the subagents of the chats in [parents] (session id → listed).
 func (m *Manager) listSubagents(parents map[string]bool, live map[string]SessionState) []SessionSummary {
+	accounts := m.accounts()
 	files := m.globProjects("*", "*", "subagents", subagentPrefix+"*.jsonl")
 	titles := m.subagentTitles()
 	out := make([]SessionSummary, 0, len(files))
@@ -102,6 +103,9 @@ func (m *Manager) listSubagents(parents map[string]bool, live map[string]Session
 			sum.CreatedAt = sum.UpdatedAt
 		}
 		sum.SizeBytes = fi.Size()
+		if a := accountOf(accounts, f); !a.isDefault() {
+			sum.Account = a.name
+		}
 		if subagentRunning(meta, fi, live[sessionID]) {
 			sum.Live = true
 			sum.Busy = true

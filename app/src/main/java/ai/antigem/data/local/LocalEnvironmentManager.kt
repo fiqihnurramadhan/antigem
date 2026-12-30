@@ -404,6 +404,11 @@ object LocalEnvironmentManager {
                 |        fi
                 |        export CLAUDE_CONFIG_DIR="${'$'}ACCOUNTS_DIR/${'$'}ACCOUNT"
                 |        export ANTHROPIC_CONFIG_DIR="${'$'}CLAUDE_CONFIG_DIR/anthropic"
+                |        for NAME in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_AUTH_TOKEN ANTHROPIC_API_KEY; do
+                |            if [ -n "${'$'}{!NAME}" ] && [ -t 2 ]; then
+                |                echo "${'$'}NAME is set, so claude can use it instead of the sign-in of the account ${'$'}ACCOUNT." >&2
+                |            fi
+                |        done
                 |    fi
                 |fi
                 |# termux-exec is a bionic library: it must not be preloaded into the glibc process

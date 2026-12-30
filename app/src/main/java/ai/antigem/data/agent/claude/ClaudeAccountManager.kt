@@ -64,6 +64,9 @@ class ClaudeAccountManager(
     /** Called when another account became the active one: everything loaded from the account before is outdated. */
     var onAccountSwitched: () -> Unit = {}
 
+    /** Called when an account was deleted here, with its chats. */
+    var onAccountRemoved: (name: String) -> Unit = {}
+
     /** One status for the UI: the last check plus any sign-in in progress. */
     val state: StateFlow<ClaudeStatus> = combine(_status, _failure, _login, _checking) { st, failure, login, checking ->
         when {
@@ -149,7 +152,7 @@ class ClaudeAccountManager(
 
     fun addAccount(name: String, done: (added: Boolean) -> Unit) = changeAccounts("add", name, done)
 
-    fun useAccount(name: String) = changeAccounts("use", name)
+    fun useAccount(name: String, done: (active: Boolean) -> Unit = {}) = changeAccounts("use", name, done)
 
     fun removeAccount(name: String) = changeAccounts("remove", name)
 
@@ -162,7 +165,8 @@ class ClaudeAccountManager(
             val list = result.getOrNull()?.takeIf { it.success }?.accounts
             if (list != null) {
                 acceptAccounts(list)
-                if (action != "remove") activeAccount?.let { _messages.tryEmit(L.agent.claudeAccountManager.newChatsUse(it.label)) }
+                if (action == "remove") onAccountRemoved(name)
+                else activeAccount?.let { _messages.tryEmit(L.agent.claudeAccountManager.newChatsUse(it.label)) }
             } else {
                 val error = result.getOrNull()?.error ?: result.exceptionOrNull()?.message ?: L.agent.claudeAccountManager.cannotReachTheBridge
                 _messages.tryEmit(L.agent.claudeAccountManager.couldNotChangeAccount(error))

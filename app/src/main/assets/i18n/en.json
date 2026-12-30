@@ -14036,6 +14036,8 @@
     "claude.accountsCard.deleteText": "Its sign-in, settings, skills and chats are deleted from here. The account itself at Anthropic is not changed. This can't be undone.",
     "claude.accountsCard.deleteAccount": "Delete account",
     "claude.accountsCard.accountName": "Account: {name}",
+    "claude.accountsCard.browserHint": "Your browser may still be signed in to another Claude account. Check the e-mail there before you approve. To use another one, sign out in the browser first, or copy the link and open it in a private tab.",
+    "claude.accountsCard.sameSignIn": "Same sign-in as {name}",
     "agent.claudeAccountManager.newChatsUse": "New Claude chats now use {name}",
     "agent.claudeAccountManager.couldNotChangeAccount": "Couldn't change the account: {error}"
   },

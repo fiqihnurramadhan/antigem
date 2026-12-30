@@ -108,7 +108,9 @@ fun ClaudeStatusBanner(
     onSetup: () -> Unit,
     onRestartServer: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Named when it is another account than the active one. */
+    account: String? = null
 ) {
     val (text, action) = when (state) {
         ClaudeStatus.SIGNED_OUT -> L.claude.statusViews.claudeCodeIsSignedOut to (L.common.signIn to onSignIn)
@@ -129,7 +131,7 @@ fun ClaudeStatusBanner(
             AgentStatusDot(state.dotColor, null, size = 9.dp)
             Spacer(Modifier.width(10.dp))
             Text(
-                text,
+                listOfNotNull(text, account?.let { L.claude.accountsCard.accountName(it) }).joinToString(" · "),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,

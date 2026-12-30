@@ -153,6 +153,9 @@ Open Settings → Claude Code → Account & CLI and scroll to **Claude accounts*
 Tap **Switch** beside an account to make it active. New chats, plan usage and the Claude settings pages then use it. A chat that already has messages stays on its own account, also while it is replying. To see which account a chat uses, tap **Context** above its message box. AntiGem never switches accounts by itself.
 The list is also under **Accounts** in the profile sheet: open Claude Code and tap **Switch**.
 In AntiGem's terminal, `claude` uses the active account. In the Ubuntu environment or on a connected computer, `claude` in a terminal uses the first account.
+The sign-in opens in your browser, which may still be signed in to another Claude account. Check the e-mail on that page before you approve. To use another one, sign out in the browser first, or tap **Copy link** and open it in a private tab. **Same sign-in as** in the list means that two entries use the same account.
+If a chat's own account is signed out, tap **Sign in** above its message box. This makes that account active and opens its sign-in.
+Variables that sign Claude in, such as `ANTHROPIC_API_KEY` under Environment variables, only reach the chats of the **Default** account.
 To delete an added account, switch to another one and tap the trash icon. This deletes its sign-in, settings, skills and chats from this device. The **Default** account can't be deleted, but you can sign out of it.
 If **Claude accounts** is missing, the connected server is older or is a computer without this feature.
 

@@ -53,7 +53,9 @@ func (a account) projectsDir() string { return filepath.Join(a.dir, "projects") 
 
 // env is [base] for a process of this account. A Console sign-in is stored outside CLAUDE_CONFIG_DIR (in
 // ANTHROPIC_CONFIG_DIR, ~/.config/anthropic), so an added account needs both: with only the first, it would use the
-// default account's Console sign-in.
+// default account's Console sign-in. The CLI also puts a key or token from a variable ahead of the account's sign-in, so
+// those of the user (Settings > Environment variables) stay with the default account; custom providers do not need them,
+// their key comes with --settings.
 func (a account) env(base []string) []string {
 	set := []string{accountEnv + "=" + a.name}
 	if !a.isDefault() {
@@ -66,7 +68,7 @@ func (a account) env(base []string) []string {
 		for _, s := range set {
 			replaced = replaced || strings.HasPrefix(s, key+"=")
 		}
-		if !replaced {
+		if !replaced && (a.isDefault() || !isSignInVariable(key)) {
 			out = append(out, entry)
 		}
 	}
@@ -180,32 +182,35 @@ func (s *Session) accountLocked(transcript string) (account, error) {
 // releaseEmptyChats lets chats without a message follow a change of the active account. The app starts a chat's process
 // before its first prompt, so without this that prompt would still go to the account that was active before.
 func (m *Manager) releaseEmptyChats() {
+	var wg sync.WaitGroup
+	for _, s := range m.allSessions() {
+		s.mu.Lock()
+		// decided and marked in one step: a prompt sent from here on waits for the new process (Write)
+		release := s.account != "" && s.pendingTurns == 0 && m.FindTranscript(s.ID) == ""
+		live := s.cmd != nil
+		if release {
+			s.account, s.quietExit = "", live
+		}
+		s.mu.Unlock()
+		if release && live {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				s.KillAndWait(6 * time.Second)
+			}()
+		}
+	}
+	wg.Wait()
+}
+
+func (m *Manager) allSessions() []*Session {
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	all := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
 		all = append(all, s)
 	}
-	m.mu.Unlock()
-	var wg sync.WaitGroup
-	for _, s := range all {
-		s.mu.Lock()
-		started, busy := s.account != "", s.pendingTurns > 0
-		s.mu.Unlock()
-		if !started || busy || m.FindTranscript(s.ID) != "" {
-			continue
-		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			s.Restart()
-			s.mu.Lock()
-			if s.cmd == nil {
-				s.account = ""
-			}
-			s.mu.Unlock()
-		}()
-	}
-	wg.Wait()
+	return all
 }
 
 // --- HTTP ------------------------------------------------------------------------------------------
@@ -234,11 +239,23 @@ func (m *Manager) describe(a account) accountInfo {
 	if data, err := os.ReadFile(a.stateFile); err == nil {
 		_ = json.Unmarshal(data, &state)
 	}
-	info.SignedIn = state.OauthAccount != nil || state.PrimaryAPIKey != ""
+	info.SignedIn = state.OauthAccount != nil || state.PrimaryAPIKey != "" || m.hasConsoleSignIn(a)
 	if state.OauthAccount != nil {
 		info.Email, info.Organization = state.OauthAccount.Email, state.OauthAccount.Organization
 	}
 	return info
+}
+
+// hasConsoleSignIn tells whether a Console sign-in without an API key is stored for the account (see env).
+func (m *Manager) hasConsoleSignIn(a account) bool {
+	dir := filepath.Join(a.dir, "anthropic")
+	if a.isDefault() {
+		if dir = os.Getenv("ANTHROPIC_CONFIG_DIR"); dir == "" {
+			dir = filepath.Join(m.HomeDir, ".config", "anthropic")
+		}
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "credentials", "*.json"))
+	return len(files) > 0
 }
 
 func (m *Manager) writeAccounts(w http.ResponseWriter) {
@@ -368,7 +385,8 @@ func (m *Manager) addAccount(name string) error {
 	return m.useAccount(name)
 }
 
-// removeAccount deletes an added account with its sign-in, settings and chats.
+// removeAccount deletes an added account with its sign-in, settings and chats, and what the bridge keeps for those chats
+// outside the account's folder (attached files, rewinds, archive marks).
 func (m *Manager) removeAccount(name string) error {
 	a, err := m.findAccount(name)
 	if err != nil {
@@ -377,7 +395,7 @@ func (m *Manager) removeAccount(name string) error {
 	if a.isDefault() {
 		return errors.New("the first account can't be removed; sign out of it instead")
 	}
-	if active, err := m.activeAccount(); err == nil && active.name == a.name {
+	if active, err := m.activeAccount(); err == nil && strings.EqualFold(active.name, a.name) {
 		return errors.New("this account is active: switch to another one first")
 	}
 	mine, busy := m.sessionsOf(a)
@@ -390,14 +408,30 @@ func (m *Manager) removeAccount(name string) error {
 		s.KillAndWait(6 * time.Second)
 		m.Remove(s.ID)
 	}
-	return cliutil.SafeRemoveAll(m.HomeDir, m.termuxPrefix(), a.dir)
+	chats := map[string][]string{} // chat id -> its subagents
+	for _, s := range mine {
+		chats[s.ID] = nil
+	}
+	files, _ := filepath.Glob(filepath.Join(a.projectsDir(), "*", "*.jsonl"))
+	for _, f := range files {
+		chats[strings.TrimSuffix(filepath.Base(f), ".jsonl")] = subagentIDsOf(f)
+	}
+	if err := cliutil.SafeRemoveAll(m.HomeDir, m.termuxPrefix(), a.dir); err != nil {
+		return err
+	}
+	for id, subagents := range chats {
+		// (a folder copied by hand has the same chats as the account it was copied from: those are still there)
+		if m.FindTranscript(id) == "" {
+			m.forgetChat(id)
+			_ = m.forgetSubagentTitles(subagents)
+		}
+	}
+	return nil
 }
 
 // sessionsOf returns the sessions this bridge started on account a, and whether one of them is replying.
 func (m *Manager) sessionsOf(a account) (out []*Session, busy bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, s := range m.sessions {
+	for _, s := range m.allSessions() {
 		s.mu.Lock()
 		if s.account == a.name {
 			out = append(out, s)

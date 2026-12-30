@@ -2,6 +2,7 @@ package ai.antigem.ui.claude
 
 import ai.antigem.data.agent.claude.ClaudeAccount
 import ai.antigem.data.agent.claude.ClaudeAccountManager
+import ai.antigem.data.agent.claude.sameSignInAs
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.components.SettingsActions
@@ -94,6 +95,9 @@ fun ClaudeAccountsCard(manager: ClaudeAccountManager, modifier: Modifier = Modif
                                 ).joinToString(" · "),
                                 fontSize = 11.5.sp, color = if (acc.active) MaterialTheme.colorScheme.primary else subtle
                             )
+                            accounts.sameSignInAs(acc)?.let {
+                                Text(L.claude.accountsCard.sameSignIn(it.label), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
                     if (!acc.active) SettingsActions {

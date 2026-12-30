@@ -21,6 +21,7 @@ esac
 id=control
 for a in "$@"; do case "$a" in --session-id=*) id=${a#--session-id=} ;; --resume=*) [ $id = control ] && id=${a#--resume=} ;; esac; done
 echo "$id|$ANTIGEM_CLAUDE_ACCOUNT|$CLAUDE_CONFIG_DIR|$ANTHROPIC_CONFIG_DIR" >> "$HOME/started"
+[ -f "$HOME/slow-exit" ] && trap '' INT
 while read -r line; do
   case "$line" in
   *'"type":"user"'*)
@@ -32,6 +33,7 @@ while read -r line; do
     echo "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$r\",\"response\":{\"dir\":\"$CLAUDE_CONFIG_DIR\"}}}" ;;
   esac
 done
+[ -f "$HOME/slow-exit" ] && sleep 1
 `
 
 const (
@@ -332,6 +334,98 @@ func TestNewAccountCopiesTheSetupButNoSignIn(t *testing.T) {
 		if changed := strings.Contains(string(data), "work rules") || strings.Contains(string(data), "d1"); changed != has {
 			t.Fatalf("%s: %s", file, data)
 		}
+	}
+}
+
+func TestPromptDuringASwitchIsNotLost(t *testing.T) {
+	m := accountManager(t)
+	mustCall(t, m, "POST", "/accounts/add", `{"name":"work"}`)
+	mustCall(t, m, "POST", "/accounts/use", `{"name":"default"}`)
+	write(t, filepath.Join(m.HomeDir, "slow-exit"), "")
+	s := m.Session(chatA)
+	if err := s.Write([]byte(`{"type":"control_request","request_id":"r","request":{"subtype":"x"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	started(t, m, chatA)
+	switched := make(chan error, 1)
+	go func() { switched <- m.useAccount("work") }()
+	eventually(t, "the old process is being stopped", func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.quietExit
+	})
+	prompt(t, m, chatA)
+	if err := <-switched; err != nil {
+		t.Fatal(err)
+	}
+	if got := accountOf(m.accounts(), m.FindTranscript(chatA)).name; got != "work" {
+		t.Fatalf("the prompt went to %q", got)
+	}
+}
+
+func TestSignInVariablesStayWithTheDefaultAccount(t *testing.T) {
+	m := accountManager(t)
+	base := []string{"PATH=/bin", "ANTHROPIC_API_KEY=k", "CLAUDE_CODE_OAUTH_TOKEN=t", "ANTHROPIC_BASE_URL=http://x", "CLAUDE_CODE_USE_BEDROCK=1", "MY_KEY=v"}
+	if got := m.defaultAccount().env(base); !slices.Equal(got, append(slices.Clone(base), accountEnv+"=default")) {
+		t.Fatalf("default account: %v", got)
+	}
+	work := m.namedAccount("work")
+	want := []string{"PATH=/bin", "MY_KEY=v", accountEnv + "=work", "CLAUDE_CONFIG_DIR=" + work.dir, "ANTHROPIC_CONFIG_DIR=" + filepath.Join(work.dir, "anthropic")}
+	if got := work.env(base); !slices.Equal(got, want) {
+		t.Fatalf("added account: %v", got)
+	}
+}
+
+func TestConsoleSignInIsListed(t *testing.T) {
+	m := accountManager(t)
+	mustCall(t, m, "POST", "/accounts/add", `{"name":"work"}`)
+	for i, dir := range []string{filepath.Join(m.HomeDir, ".config", "anthropic"), filepath.Join(m.accountsDir(), "work", "anthropic")} {
+		for before := range 2 {
+			acc := mustCall(t, m, "GET", "/accounts", "")["accounts"].([]interface{})[i].(map[string]interface{})
+			if acc["signed_in"] != (before == 1) {
+				t.Fatalf("with the sign-in stored %v: %v", before == 1, acc)
+			}
+			write(t, filepath.Join(dir, "credentials", "default.json"), "{}")
+		}
+	}
+}
+
+func TestRemovalForgetsOnlyTheAccountsOwnChats(t *testing.T) {
+	m := accountManager(t)
+	prompt(t, m, chatA)
+	mustCall(t, m, "POST", "/accounts/add", `{"name":"work"}`)
+	prompt(t, m, chatB)
+	work := filepath.Join(m.accountsDir(), "work", "projects", "-p")
+	// a chat that is in both folders (copied by hand), and a subagent
+	write(t, filepath.Join(work, chatA+".jsonl"), "{}")
+	write(t, filepath.Join(work, chatB, "subagents", "agent-a1.jsonl"), `{"type":"user","isSidechain":true,"message":{"role":"user","content":"x"}}`)
+	for _, s := range m.ListSessions() {
+		if want := map[bool]string{true: "", false: "work"}[s.ID == chatA]; s.Account != want {
+			t.Fatalf("%s is listed under %q", s.ID, s.Account)
+		}
+	}
+	for _, id := range []string{chatA, chatB} {
+		write(t, filepath.Join(m.attachmentsRoot(), id, "photo.png"), "x")
+		write(t, filepath.Join(m.rewindsDir(), id+".json"), "{}")
+		if err := m.SetSessionArchived(id, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := m.RenameSession("agent-a1", "mine"); err != nil {
+		t.Fatal(err)
+	}
+	mustCall(t, m, "POST", "/accounts/use", `{"name":"default"}`)
+	mustCall(t, m, "POST", "/accounts/remove", `{"name":"work"}`)
+	for id, kept := range map[string]bool{chatA: true, chatB: false} {
+		_, attached := os.Stat(filepath.Join(m.attachmentsRoot(), id))
+		_, rewind := os.Stat(filepath.Join(m.rewindsDir(), id+".json"))
+		_, archived := m.ArchivedSessions()[id]
+		if (attached == nil) != kept || (rewind == nil) != kept || archived != kept {
+			t.Fatalf("%s: attachments %v, rewind %v, archived %v; kept should be %v", id, attached, rewind, archived, kept)
+		}
+	}
+	if titles := m.subagentTitles(); len(titles) != 0 {
+		t.Fatalf("subagent titles left: %v", titles)
 	}
 }
 

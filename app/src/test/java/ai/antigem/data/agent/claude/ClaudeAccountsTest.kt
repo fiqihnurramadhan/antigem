@@ -42,7 +42,9 @@ class ClaudeAccountsTest {
         path == "/settings" -> { settings[active] = body.removePrefix("""{"settings":""").removeSuffix("}"); 200 to """{"success":true}""" }
         path == "/accounts" -> accountsAnswer ?: (200 to list())
         path == "/accounts/use" -> { active = body.substringAfter(":\"").substringBefore('"'); 200 to list() }
-        path == "/accounts/remove" -> 200 to """{"success":false,"error":"it is active"}"""
+        path == "/accounts/remove" -> body.substringAfter(":\"").substringBefore('"').let { name ->
+            if (name == active) 200 to """{"success":false,"error":"it is active"}""" else { names.remove(name); 200 to list() }
+        }
         else -> 404 to """{"success":false,"error":"unknown claude endpoint"}"""
     }
 
@@ -101,11 +103,50 @@ class ClaudeAccountsTest {
 
     @Test
     fun aRefusedChangeLeavesTheListAlone() {
+        val removed = Collections.synchronizedList(mutableListOf<String>())
+        manager.onAccountRemoved = { removed += it }
+        active = "work"
         manager.refreshStatus()
         waitFor("the list") { manager.accounts.value.size == 2 }
         manager.removeAccount("work")
         waitFor("the answer") { !manager.isBusy.value }
         assertEquals(listOf("default", "work"), manager.accounts.value.map { it.name })
+        assertTrue("the chats of an account that is still there were forgotten", removed.isEmpty())
+    }
+
+    @Test
+    fun aDeletedAccountIsReportedOnceItIsGone() {
+        val removed = Collections.synchronizedList(mutableListOf<Pair<String, List<String>>>())
+        manager.onAccountRemoved = { name -> removed += name to manager.accounts.value.map { it.name } }
+        manager.refreshStatus()
+        waitFor("the list") { manager.accounts.value.size == 2 }
+        manager.removeAccount("work")
+        waitFor("the account is gone") { removed.isNotEmpty() }
+        assertEquals(listOf("work" to listOf("default")), removed.toList())
+
+        // another machine without that account: nothing was deleted
+        names += "work"
+        manager.refreshStatus()
+        waitFor("the list") { manager.accounts.value.size == 2 }
+        names -= "work"
+        manager.refreshStatus()
+        waitFor("the other machine's list") { manager.accounts.value.size == 1 }
+        assertEquals(1, removed.size)
+    }
+
+    @Test
+    fun theSameSignInTwiceIsFound() {
+        val home = ClaudeAccount("default", signed_in = true, email = "me@example.com", organization = "Me")
+        val again = ClaudeAccount("work", signed_in = true, email = "Me@example.com", organization = "Me")
+        assertEquals(home, listOf(home, again).sameSignInAs(again))
+        // one person in two organizations has two accounts
+        val company = again.copy(organization = "Company")
+        assertNull(listOf(home, company).sameSignInAs(company))
+        val signedOut = again.copy(signed_in = false)
+        assertNull(listOf(home, signedOut).sameSignInAs(signedOut))
+        assertNull(listOf(home, signedOut).sameSignInAs(home))
+        val unknown = ClaudeAccount("a", signed_in = true)
+        assertNull(listOf(unknown, ClaudeAccount("b", signed_in = true)).sameSignInAs(unknown))
     }
 
     @Test

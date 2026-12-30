@@ -743,7 +743,11 @@ fun ChatScreen(
     val claudeHasCustomModels = claudeProviders.any { it.models.isNotEmpty() }
     // a chat on a custom provider's model needs no Claude login: it can send (and shows no sign-in prompt) signed out
     val claudeProviderId = ClaudeChatBackend.providerOf(selectedModelId)
-    val claudeChatState = claudeState.withCustomModels(claudeProviderId.isNotEmpty())
+    // neither does a chat of another account than the active one, which the status is about: it has its own sign-in
+    val claudeAccounts by viewModel.claudeAccount.accounts.collectAsState()
+    val claudeChatAccounts by claudeBackend.chatAccounts.collectAsState()
+    val claudeOtherAccount = remember(claudeAccounts, claudeChatAccounts, currentConv?.id) { claudeBackend.otherAccount(currentConv?.id) }
+    val claudeChatState = claudeState.withCustomModels(claudeProviderId.isNotEmpty() || claudeOtherAccount != null)
     val apiModelsOnly = isFreshNewChat && messages.isEmpty() && when {
         isCodexChat -> codexAccountState == CodexState.SIGNED_OUT && codexHasCustomModels
         isClaudeChat -> claudeState.needsSignIn && claudeHasCustomModels
@@ -760,8 +764,7 @@ fun ChatScreen(
     // sign-out, show the sign-in (as after a fresh start) instead of only the error; custom-provider chats need no login
     val claudeNeedsLogin by claudeBackend.needsLogin.collectAsState()
     LaunchedEffect(claudeNeedsLogin, claudeChatState) {
-        if (claudeNeedsLogin && isClaudeChat && claudeChatState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT &&
-            claudeBackend.isOnActiveAccount(currentConv?.id)) showClaudeLogin = true
+        if (claudeNeedsLogin && isClaudeChat && claudeChatState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT) showClaudeLogin = true
     }
     val openClaudeSetup = {
         navigation.settings(SettingsLaunch(SettingsRoute.Claude(ai.antigem.ui.claude.ClaudeSettingsPage.ACCOUNT)))
@@ -2439,9 +2442,15 @@ fun ChatScreen(
                     ai.antigem.ui.claude.ClaudeStartupNotice(claudeStartup ?: "")
                 }
                 if (messages.isNotEmpty() && !serverRestarting) {
+                    // Claude refused a chat of another account: that account has to be active to sign in to it
+                    val signInTo = claudeOtherAccount?.takeIf { claudeNeedsLogin }
                     ai.antigem.ui.claude.ClaudeStatusBanner(
-                        state = claudeChatState,
-                        onSignIn = { showClaudeLogin = true },
+                        state = if (signInTo != null && !claudeState.isBlocking) ClaudeStatus.SIGNED_OUT else claudeChatState,
+                        account = claudeAccounts.find { it.name == signInTo }?.label,
+                        onSignIn = {
+                            if (signInTo == null) showClaudeLogin = true
+                            else viewModel.claudeAccount.useAccount(signInTo) { active -> if (active) showClaudeLogin = true }
+                        },
                         onSetup = openClaudeSetup,
                         onRestartServer = { ai.antigem.data.local.LocalServerManager.restartServer(context) },
                         onRetry = { viewModel.claudeAccount.refreshStatus() }
