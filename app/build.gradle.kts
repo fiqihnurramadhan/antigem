@@ -43,6 +43,11 @@ fun hasChroot(buildType: String): Boolean = isX86 || when (chrootProp) {
     "false" -> false
     else -> buildType == "debug"
 }
+// `-Paccessibility=false` leaves out the accessibility service, and with it Android Automation. Play Protect refuses apps
+// that declare one when they are installed from a browser, a messaging app or a file manager.
+val accessibilityProp = (findProperty("accessibility") as String?)?.trim()?.lowercase()?.ifEmpty { null }
+require(accessibilityProp == null || accessibilityProp == "true" || accessibilityProp == "false") { "-Paccessibility must be true or false, not $accessibilityProp" }
+val hasAccessibility = accessibilityProp != "false"
 // The Network Interceptor engine (../netcap, Go, ~7.5 MB) is downloaded by the app the first time it is used, so most
 // users never carry it. netcap/release.json has its version; the release workflow (scripts/netcap_release/netcap_release.sh
 // ci) publishes netcap-v<version> when it's new and writes the SHA-256 of the published files into the file before the
@@ -104,6 +109,7 @@ android {
         buildConfigField("long", "NETCAP_SIZE", "${netcapSize}L")
         buildConfigField("boolean", "IS_BETA", "$isBetaBuild")
         buildConfigField("boolean", "IS_ALPHA", "$isAlphaBuild")
+        buildConfigField("boolean", "HAS_ACCESSIBILITY", "$hasAccessibility")
     }
 
     // the glibc runtime of this build's CPU (assets/glibc-min-<abi>.tar.xz)
@@ -990,6 +996,8 @@ androidComponents {
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateSettingsIndex, GenerateSettingsIndexTask::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(generateSettingsIndex,
             if (variant.buildType == "debug") GenerateSettingsIndexTask::debugGuideAssets else GenerateSettingsIndexTask::guideAssets)
+
+        if (!hasAccessibility) variant.sources.manifests.addStaticManifestFile("src/noAccessibility/AndroidManifest.xml")
 
         val buildType = variant.buildType ?: "release"
         variant.applicationId.set(releaseConfig.appId(buildType))

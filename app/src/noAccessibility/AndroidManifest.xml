@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into builds made with -Paccessibility=false: Play Protect refuses apps with an accessibility service when they
+     are installed from a browser, a messaging app or a file manager. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name="ai.antigem.data.automation.AutomationAccessibilityService" tools:node="remove" />
+    </application>
+</manifest>

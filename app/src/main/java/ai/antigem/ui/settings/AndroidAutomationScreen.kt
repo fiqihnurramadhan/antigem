@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ai.antigem.BuildConfig
 import ai.antigem.data.adb.AdbConnectManager
 import ai.antigem.data.adb.DeviceAccess
 import ai.antigem.data.adb.RootShell
@@ -103,6 +104,7 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
     ) {
         // Status
         val (tint, title, subtitle) = when {
+            !BuildConfig.HAS_ACCESSIBILITY -> Triple(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), L.settings.androidAutomation.notInThisBuild, L.settings.androidAutomation.notInThisBuildHint)
             running -> Triple(QuotaGreen, L.common.allowed, L.settings.androidAutomation.agentsWithTheAndroidAutomationMcp)
             enabledInSettings -> Triple(Amber, L.settings.androidAutomation.notRunning, L.settings.androidAutomation.theServiceIsOnButAndroid)
             else -> Triple(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), L.settings.androidAutomation.notAllowed, L.settings.androidAutomation.grantThePermissionsBelowToUse)
@@ -122,7 +124,8 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
         ai.antigem.ui.settings.search.searchDependency(true, "settings.androidAutomation.accessibilityService",
             L.settings.androidAutomation.accessibilityService) {
             (running && it == "settings.androidAutomation.openAccessibility") ||
-                (!running && it == "settings.androidAutomation.turnOffInAccessibility")
+                (!running && it == "settings.androidAutomation.turnOffInAccessibility") ||
+                (!BuildConfig.HAS_ACCESSIBILITY && it == "settings.androidAutomation.openAccessibility")
         }
         // 1. Accessibility service (required)
         SearchableSetting(SettingsSection.ANDROID_AUTOMATION, L.settings.androidAutomation.accessibilityService, hint = L.settings.androidAutomation.readsTheScreenTapsSwipesTypes, keywords = "permission tap control") {
@@ -130,7 +133,9 @@ fun AndroidAutomationScreen(cardBg: Color, cardBorder: BorderStroke, onOpenAdbCo
                 Hint(L.settings.androidAutomation.readsTheScreenTapsSwipesTypes)
                 CheckRow(L.settings.androidAutomation.antigemAndroidAutomation, enabledInSettings)
                 CheckRow(L.common.running, running)
-                if (!running) {
+                if (!BuildConfig.HAS_ACCESSIBILITY) {
+                    Hint(L.settings.androidAutomation.notInThisBuild)
+                } else if (!running) {
                     SettingsActions(Modifier.fillMaxWidth()) {
                         Button(
                             modifier = Modifier.searchableSetting(SettingsSection.ANDROID_AUTOMATION, L.settings.androidAutomation.openAccessibility),

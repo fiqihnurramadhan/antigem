@@ -6853,6 +6853,8 @@
     "settings.androidAutomation.notRunning": "Not running",
     "settings.androidAutomation.theServiceIsOnButAndroid": "The service is on but Android hasn't started it. Turn it off and on again.",
     "settings.androidAutomation.notAllowed": "Not allowed",
+    "settings.androidAutomation.notInThisBuild": "Not in this build",
+    "settings.androidAutomation.notInThisBuildHint": "This build was made without the accessibility service, so that Play Protect lets it be installed from a file. Agents can't see or control the phone's screen.",
     "settings.androidAutomation.grantThePermissionsBelowToUse": "Grant the permissions below to use it",
     "settings.androidAutomation.thisGivesAiAgentsFullControl": "This gives AI agents full control of your phone: they can read everything on screen (including messages and passwords you can see), tap, type and open or uninstall apps. Only allow it if you trust the agents you connect, and review what they do.",
     "settings.androidAutomation.accessibilityService": "Accessibility service",
