@@ -44,7 +44,11 @@ func (m *Manager) updateMcpDeviceID(req mcpDeviceIDRequest) error {
 		cwd = m.HomeDir
 	}
 	cwd = filepath.Clean(cwd)
-	path := filepath.Join(m.HomeDir, ".claude.json")
+	acct, err := m.activeAccount()
+	if err != nil {
+		return err
+	}
+	path := acct.stateFile
 	switch req.Scope {
 	case "user":
 	case "local", "project":
@@ -59,7 +63,7 @@ func (m *Manager) updateMcpDeviceID(req mcpDeviceIDRequest) error {
 	}
 
 	// Keep symlinks in place and avoid creating a new config if the server was removed after opening the editor.
-	path, err := filepath.EvalSymlinks(path)
+	path, err = filepath.EvalSymlinks(path)
 	if err != nil {
 		return err
 	}

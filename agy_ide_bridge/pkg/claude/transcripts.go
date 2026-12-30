@@ -21,12 +21,12 @@ const (
 	tailReadBytes = 512 << 10
 )
 
-// FindTranscript returns the path of ~/.claude/projects/*/<id>.jsonl, or "".
+// FindTranscript returns the path of ~/.claude/projects/*/<id>.jsonl (of any account), or "".
 func (m *Manager) FindTranscript(id string) string {
 	if id == "" || strings.ContainsAny(id, "/\\") {
 		return ""
 	}
-	matches, _ := filepath.Glob(filepath.Join(m.ProjectsDir(), "*", id+".jsonl"))
+	matches := m.globProjects("*", id+".jsonl")
 	if len(matches) == 0 {
 		return ""
 	}
@@ -45,6 +45,8 @@ type SessionSummary struct {
 	Busy       bool   `json:"busy"`
 	SizeBytes  int64  `json:"size_bytes"`
 	Archived   bool   `json:"archived"`
+	// Account is the added account the chat runs on, "" = the default one (accounts.go)
+	Account string `json:"account,omitempty"`
 	// Subagent transcripts (read-only): the chat or subagent that started it, and its agent type (e.g. "Explore").
 	Subagent  bool   `json:"subagent,omitempty"`
 	ParentID  string `json:"parent_id,omitempty"`
@@ -67,9 +69,10 @@ type transcriptLine struct {
 	Message     json.RawMessage `json:"message"`
 }
 
-// ListSessions scans all projects for session transcripts that contain at least one user prompt.
+// ListSessions scans all projects of every account for session transcripts that contain at least one user prompt.
 func (m *Manager) ListSessions() []SessionSummary {
-	files, _ := filepath.Glob(filepath.Join(m.ProjectsDir(), "*", "*.jsonl"))
+	accounts := m.accounts()
+	files := m.globProjects("*", "*.jsonl")
 	live := m.Snapshot()
 	archived := m.ArchivedSessions()
 	out := make([]SessionSummary, 0, len(files))
@@ -99,6 +102,9 @@ func (m *Manager) ListSessions() []SessionSummary {
 		}
 		sum.SizeBytes = fi.Size()
 		_, sum.Archived = archived[sum.ID]
+		if a := accountOf(accounts, f); !a.isDefault() {
+			sum.Account = a.name
+		}
 		if st, ok := live[sum.ID]; ok {
 			sum.Live = st.Live
 			sum.Busy = st.Busy

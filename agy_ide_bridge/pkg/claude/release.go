@@ -36,7 +36,7 @@ func (m *Manager) CheckRelease(ctx context.Context) cliutil.Release {
 	if !cliutil.SamePath(bin, expected) {
 		return cliutil.Release{State: "external"}
 	}
-	out, err := m.runCLI(15*time.Second, "--version")
+	out, err := m.runCLI(m.defaultAccount(), 15*time.Second, "--version")
 	if err != nil || len(strings.Fields(string(out))) == 0 {
 		return cliutil.Release{State: "failed"}
 	}

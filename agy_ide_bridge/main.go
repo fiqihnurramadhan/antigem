@@ -634,6 +634,9 @@ func run(options devicelink.Options, args []string) int {
 		}
 		return hub.InstallerAgyPath()
 	})
+	if claudeMgr != nil {
+		agentSkills.ClaudeConfigDir = claudeMgr.ActiveConfigDir
+	}
 	// Codex's custom providers learn what a model can do from the models.dev catalog OpenCode's providers use
 	if codexMgr != nil && openCodeMgr != nil {
 		oc := openCodeMgr

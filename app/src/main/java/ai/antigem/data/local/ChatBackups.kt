@@ -14,7 +14,7 @@ import java.nio.ByteOrder
 object ChatBackups {
     enum class Agent(val id: String, val kind: AgentKind, val paths: List<String>) {
         AGY("agy", AgentKind.AGY, listOf(".gemini")),
-        CLAUDE("claude", AgentKind.CLAUDE, listOf(".claude", ".claude.json", ".antigem/claude-rewinds", ".antigem/claude-attachments")),
+        CLAUDE("claude", AgentKind.CLAUDE, listOf(".claude", ".claude.json", ".claude-accounts", ".antigem/claude-rewinds", ".antigem/claude-attachments")),
         CODEX("codex", AgentKind.CODEX, listOf(".codex")),
         OPENCODE("opencode", AgentKind.OPENCODE, listOf(".local/share/opencode", ".config/opencode", ".antigem_bridge/opencode")),
         DSH("dsh", AgentKind.DSH, listOf(".dsh", ".local/share/dsh/config.json", ".local/share/dsh/meta.json"));

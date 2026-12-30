@@ -73,8 +73,10 @@ type Manager struct {
 	mcpMu    sync.Mutex // serializes edits of Claude's MCP config files
 
 	infoMu     sync.Mutex
-	infoCache  map[string]cachedValue // `initialize` by the folder it ran in (its project's skills and commands)
-	usageCache cachedValue
+	infoCache  map[string]cachedValue // `initialize` by account and the folder it ran in (its project's skills and commands)
+	usageCache map[string]cachedValue // by account
+
+	accountsMu sync.Mutex // serializes adding, choosing and removing accounts (accounts.go)
 
 	logins loginRegistry
 
@@ -138,9 +140,9 @@ func (m *Manager) ResolveBinary() (string, error) {
 	return "", errors.New("claude CLI not found (install Claude Code or set CLAUDE_BIN)")
 }
 
-// ProjectsDir is ~/.claude/projects.
+// ProjectsDir is ~/.claude/projects, or the same folder of the active account.
 func (m *Manager) ProjectsDir() string {
-	return filepath.Join(m.HomeDir, ".claude", "projects")
+	return filepath.Join(m.configDir(), "projects")
 }
 
 // Session returns the session for id, creating an idle (not spawned) one if needed.
@@ -249,6 +251,7 @@ type Session struct {
 	cmd           *exec.Cmd
 	stdin         io.WriteCloser
 	opts          SpawnOptions
+	account       string // the account its process runs (or last ran) on, "" = not started yet (accounts.go)
 	processID     string
 	sideSupported bool
 	side          *sideQuestion
@@ -403,6 +406,11 @@ func (s *Session) spawnLocked() error {
 	if err != nil {
 		return err
 	}
+	transcript := s.mgr.FindTranscript(s.ID)
+	acct, err := s.accountLocked(transcript)
+	if err != nil {
+		return err
+	}
 	args := append([]string{}, baseArgs...)
 	customProvider, thinkingBudget := false, 31999
 	if providerID, model, custom := ParseModelRef(s.opts.Model); custom {
@@ -423,7 +431,7 @@ func (s *Session) spawnLocked() error {
 	// default mode in settings.json (Auto falls back to Manual on models without it)
 	mode := s.opts.PermissionMode
 	if mode == "" {
-		mode = s.mgr.defaultPermissionMode()
+		mode = acct.defaultPermissionMode()
 	}
 	if mode == "bypassPermissions" {
 		mode = "auto"
@@ -463,7 +471,6 @@ func (s *Session) spawnLocked() error {
 		args = append(args, crew...)
 	}
 
-	transcript := s.mgr.FindTranscript(s.ID)
 	rewindAt, rewinding := s.mgr.rewindPoint(s.ID)
 	if rewinding && rewindAt == "" && transcript != "" {
 		// the first prompt was edited: nothing is kept, the chat starts over under the same id
@@ -505,6 +512,7 @@ func (s *Session) spawnLocked() error {
 	if err := phoneenv.Apply(cmd, "CLAUDE"); err != nil {
 		return err
 	}
+	cmd.Env = acct.env(cmd.Env) // last: no variable of the user's can move the chat to another account
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -524,9 +532,10 @@ func (s *Session) spawnLocked() error {
 		_ = stderrW.Close()
 		return fmt.Errorf("start claude: %w", err)
 	}
-	log.Printf("[claude] spawned session %s (pid %d) in %s: %s", s.ID, cmd.Process.Pid, cwd, strings.Join(args, " "))
+	log.Printf("[claude] spawned session %s (pid %d, account %s) in %s: %s", s.ID, cmd.Process.Pid, acct.name, cwd, strings.Join(args, " "))
 
 	s.cmd = cmd
+	s.account = acct.name
 	s.stdin = stdin
 	s.crewKey = crewKeyOf(s.opts.Crew)
 	s.generation++

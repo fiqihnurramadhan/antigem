@@ -26,6 +26,7 @@ type loginSession struct {
 	AutomaticURL string `json:"automatic_url"`
 	proc         *controlProc
 	started      time.Time
+	account      string // the account it signs in (accounts.go)
 }
 
 type loginRegistry struct {
@@ -34,7 +35,11 @@ type loginRegistry struct {
 }
 
 func (m *Manager) startLogin(method string) (*loginSession, error) {
-	p, err := m.startControlProc(m.HomeDir)
+	acct, err := m.activeAccount()
+	if err != nil {
+		return nil, err
+	}
+	p, err := m.startControlProc(acct, m.HomeDir)
 	if err != nil {
 		return nil, err
 	}
@@ -60,6 +65,7 @@ func (m *Manager) startLogin(method string) (*loginSession, error) {
 		AutomaticURL: urls.AutomaticURL,
 		proc:         p,
 		started:      time.Now(),
+		account:      acct.name,
 	}
 	m.logins.mu.Lock()
 	if m.logins.sessions == nil {
@@ -172,43 +178,54 @@ type cachedValue struct {
 func (m *Manager) invalidateCaches() {
 	m.infoMu.Lock()
 	m.infoCache = nil
-	m.usageCache = cachedValue{}
+	m.usageCache = nil
 	m.infoMu.Unlock()
 }
 
 // Usage returns the `get_usage` response (plan limits, session cost), cached for 60 seconds.
 func (m *Manager) Usage(refresh bool) (json.RawMessage, error) {
-	m.infoMu.Lock()
-	if !refresh && m.usageCache.value != nil && time.Since(m.usageCache.at) < 60*time.Second {
-		v := m.usageCache.value
-		m.infoMu.Unlock()
-		return v, nil
-	}
-	m.infoMu.Unlock()
-	resps, err := m.oneShot(m.HomeDir, 45*time.Second, map[string]interface{}{"subtype": "get_usage"})
+	acct, err := m.activeAccount()
 	if err != nil {
 		return nil, err
 	}
 	m.infoMu.Lock()
-	m.usageCache = cachedValue{value: resps[0], at: time.Now()}
+	if c := m.usageCache[acct.name]; !refresh && c.value != nil && time.Since(c.at) < 60*time.Second {
+		m.infoMu.Unlock()
+		return c.value, nil
+	}
+	m.infoMu.Unlock()
+	resps, err := m.oneShot(acct, m.HomeDir, 45*time.Second, map[string]interface{}{"subtype": "get_usage"})
+	if err != nil {
+		return nil, err
+	}
+	m.infoMu.Lock()
+	if m.usageCache == nil {
+		m.usageCache = map[string]cachedValue{}
+	}
+	m.usageCache[acct.name] = cachedValue{value: resps[0], at: time.Now()}
 	m.infoMu.Unlock()
 	return resps[0], nil
 }
 
 // Info returns the `initialize` response of a throwaway process run in cwd (models, commands and skills, account),
-// cached 10 minutes per folder.
+// cached 10 minutes per account and folder.
 func (m *Manager) Info(refresh bool, cwd string) (json.RawMessage, error) {
 	// the commands and skills differ per project (its .claude/skills and .claude/commands): run it in that folder
 	if fi, err := os.Stat(cwd); cwd == "" || err != nil || !fi.IsDir() {
 		cwd = m.HomeDir
 	}
+	acct, err := m.activeAccount()
+	if err != nil {
+		return nil, err
+	}
+	key := acct.name + "\x00" + cwd
 	m.infoMu.Lock()
-	if c, ok := m.infoCache[cwd]; ok && !refresh && time.Since(c.at) < 10*time.Minute {
+	if c, ok := m.infoCache[key]; ok && !refresh && time.Since(c.at) < 10*time.Minute {
 		m.infoMu.Unlock()
 		return c.value, nil
 	}
 	m.infoMu.Unlock()
-	p, err := m.startControlProc(cwd)
+	p, err := m.startControlProc(acct, cwd)
 	if err != nil {
 		return nil, err
 	}
@@ -225,7 +242,7 @@ func (m *Manager) Info(refresh bool, cwd string) (json.RawMessage, error) {
 		// a refresh means skills or plugins changed: every folder's copy is out of date
 		m.infoCache = map[string]cachedValue{}
 	}
-	m.infoCache[cwd] = cachedValue{resp, time.Now()}
+	m.infoCache[key] = cachedValue{resp, time.Now()}
 	m.infoMu.Unlock()
 	return resp, nil
 }

@@ -106,7 +106,7 @@ internal object StorageScan {
         ".yarn" to SpaceGroup.CACHE, "__pycache__" to SpaceGroup.CACHE, ".gradle" to SpaceGroup.CACHE,
         "build" to SpaceGroup.BUILDS, "target" to SpaceGroup.BUILDS, "dist" to SpaceGroup.BUILDS,
         ".next" to SpaceGroup.BUILDS, ".cxx" to SpaceGroup.BUILDS,
-        ".claude" to SpaceGroup.AGENTS, ".codex" to SpaceGroup.AGENTS, ".gemini" to SpaceGroup.AGENTS,
+        ".claude" to SpaceGroup.AGENTS, ".claude-accounts" to SpaceGroup.AGENTS, ".codex" to SpaceGroup.AGENTS, ".gemini" to SpaceGroup.AGENTS,
         ".opencode" to SpaceGroup.AGENTS, ".ollama" to SpaceGroup.MODELS, "models" to SpaceGroup.MODELS,
         "checkpoints" to SpaceGroup.HISTORY, "sessions" to SpaceGroup.HISTORY
     )

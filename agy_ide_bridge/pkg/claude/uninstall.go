@@ -41,6 +41,7 @@ func (m *Manager) claudeDataPaths() []string {
 	raw = append(raw,
 		filepath.Join(m.HomeDir, ".claude"),
 		filepath.Join(m.HomeDir, ".claude.json"),
+		m.accountsDir(),
 		m.claudeCacheDir(),
 		m.rewindsDir(),
 		m.attachmentsRoot(),
@@ -214,10 +215,15 @@ func (m *Manager) uninstallTargets() (info cliutil.UninstallInfo, binPaths []str
 	return info, binPaths, dataPaths
 }
 
-func (m *Manager) cancelAllLogins() {
+func (m *Manager) cancelAllLogins() { m.cancelLogins(func(*loginSession) bool { return true }) }
+
+func (m *Manager) cancelLogins(which func(*loginSession) bool) {
 	m.logins.mu.Lock()
 	procs := make([]*controlProc, 0, len(m.logins.sessions))
 	for id, ls := range m.logins.sessions {
+		if !which(ls) {
+			continue
+		}
 		if ls.State == "pending" {
 			ls.State = "cancelled"
 		}

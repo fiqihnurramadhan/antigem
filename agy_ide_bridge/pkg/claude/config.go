@@ -26,17 +26,17 @@ import (
 // Serializes settings writes, including the read-modify-write operations for providers and MCP.
 var settingsMu sync.Mutex
 
-func (m *Manager) settingsPath() string { return filepath.Join(m.HomeDir, ".claude", "settings.json") }
+func (m *Manager) settingsPath() string { return filepath.Join(m.configDir(), "settings.json") }
 
 // defaultPermissionMode is the mode new Claude processes start in: settings.json `permissions.defaultMode` when the
 // user set one, otherwise Auto. Bypass is never returned (the app does not skip permission checks).
-func (m *Manager) defaultPermissionMode() string {
+func (a account) defaultPermissionMode() string {
 	var s struct {
 		Permissions struct {
 			DefaultMode string `json:"defaultMode"`
 		} `json:"permissions"`
 	}
-	if raw, err := os.ReadFile(m.settingsPath()); err == nil && json.Unmarshal(raw, &s) == nil {
+	if raw, err := os.ReadFile(filepath.Join(a.dir, "settings.json")); err == nil && json.Unmarshal(raw, &s) == nil {
 		switch mode := s.Permissions.DefaultMode; mode {
 		case "", "bypassPermissions":
 		default:
@@ -223,7 +223,7 @@ func writeJSONFile(path string, v interface{}) error {
 func (m *Manager) memoryPath(scope, cwd string) (string, error) {
 	switch scope {
 	case "", "user":
-		return filepath.Join(m.HomeDir, ".claude", "CLAUDE.md"), nil
+		return filepath.Join(m.configDir(), "CLAUDE.md"), nil
 	case "project":
 		if cwd == "" {
 			// no project open: chats run in the default workspace
@@ -359,7 +359,8 @@ func (m *Manager) handleMcp(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	switch r.Method {
 	case http.MethodGet:
-		resps, err := m.oneShot(q.Get("cwd"), 60*time.Second, map[string]interface{}{"subtype": "mcp_status"})
+		acct, _ := m.activeAccount()
+		resps, err := m.oneShot(acct, q.Get("cwd"), 60*time.Second, map[string]interface{}{"subtype": "mcp_status"})
 		if err != nil {
 			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": err.Error()})
 			return
@@ -389,7 +390,8 @@ func (m *Manager) handleMcp(w http.ResponseWriter, r *http.Request) {
 		}
 		// a server turned off in Claude itself (/mcp disable, kept for that project folder): Claude turns it on again
 		if req.Enabled && !wasOff && req.Cwd != "" {
-			if _, err := m.oneShot(req.Cwd, 60*time.Second, map[string]interface{}{"subtype": "mcp_toggle", "serverName": req.Name, "enabled": true}); err != nil {
+			acct, _ := m.activeAccount()
+			if _, err := m.oneShot(acct, req.Cwd, 60*time.Second, map[string]interface{}{"subtype": "mcp_toggle", "serverName": req.Name, "enabled": true}); err != nil {
 				writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": err.Error()})
 				return
 			}
@@ -551,7 +553,8 @@ func (m *Manager) withTurnedOffMcp(servers []map[string]interface{}, cwd string)
 			McpServers map[string]json.RawMessage `json:"mcpServers"`
 		} `json:"projects"`
 	}
-	if data, err := os.ReadFile(filepath.Join(m.HomeDir, ".claude.json")); err == nil {
+	acct, _ := m.activeAccount()
+	if data, err := os.ReadFile(acct.stateFile); err == nil {
 		_ = json.Unmarshal(data, &global)
 	}
 	var project struct {
@@ -618,12 +621,16 @@ func (m *Manager) runCLIIn(cwd string, timeout time.Duration, args ...string) ([
 	if fi, err := os.Stat(cwd); cwd == "" || err != nil || !fi.IsDir() {
 		cwd = m.HomeDir
 	}
+	acct, err := m.activeAccount()
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	procgroup.HideConsole(cmd)
 	cmd.Dir = cwd
-	cmd.Env = os.Environ()
+	cmd.Env = acct.env(os.Environ())
 	cmd.Stdin = nil
 	return cmd.CombinedOutput()
 }

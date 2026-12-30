@@ -20,12 +20,17 @@ import (
 
 const voiceEndpoint = "wss://api.anthropic.com/api/ws/speech_to_text/voice_stream"
 
-// oauthAccessToken reads the claude.ai OAuth token the CLI stored (~/.claude/.credentials.json; on macOS the login
+// oauthAccessToken reads the active account's claude.ai OAuth token the CLI stored (~/.claude/.credentials.json; on macOS the login
 // Keychain, with the same JSON). If it is about to expire, `claude auth status` is run first so the CLI can refresh it.
 func (m *Manager) oauthAccessToken() (string, error) {
+	acct, err := m.activeAccount()
+	if err != nil {
+		return "", err
+	}
 	read := func() (string, int64, error) {
-		data, err := os.ReadFile(filepath.Join(m.HomeDir, ".claude", ".credentials.json"))
-		if err != nil && runtime.GOOS == "darwin" {
+		data, err := os.ReadFile(filepath.Join(acct.dir, ".credentials.json"))
+		// (the Keychain entry of this name is the default account's)
+		if err != nil && runtime.GOOS == "darwin" && acct.isDefault() {
 			data, err = keychainCredentials()
 		}
 		if err != nil {
@@ -47,7 +52,7 @@ func (m *Manager) oauthAccessToken() (string, error) {
 		return "", err
 	}
 	if exp > 0 && time.UnixMilli(exp).Before(time.Now().Add(2*time.Minute)) {
-		_, _ = m.runCLI(30*time.Second, "auth", "status", "--json")
+		_, _ = m.runCLI(acct, 30*time.Second, "auth", "status", "--json")
 		tok, _, err = read()
 	}
 	return tok, err

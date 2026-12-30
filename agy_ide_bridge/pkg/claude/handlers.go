@@ -34,6 +34,7 @@ var upgrader = websocket.Upgrader{
 //	GET    /api/claude/status                   CLI installed? version, `claude auth status --json`
 //	GET    /api/claude/info[?refresh=1]         `initialize` response (models, commands, account)
 //	POST   /api/claude/auth/logout              `claude auth logout`
+//	GET    /api/claude/accounts                 the Claude accounts; POST …/{add|use|remove} {"name"} (accounts.go)
 //	GET    /api/claude/sessions                 session list for the sidebar
 //	GET    /api/claude/sessions/{id}/history    main-chain transcript entries + live state (?full=1: also the live part;
 //	                                            ?live_turn=1: saved page plus a turn at state.next_seq;
@@ -62,7 +63,15 @@ var upgrader = websocket.Upgrader{
 //	GET    /api/claude/cli/job; POST /api/claude/cli/{install|update}
 func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/claude"), "/")
+	if needsActiveAccount(path) {
+		if _, err := m.activeAccount(); err != nil {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": err.Error()})
+			return
+		}
+	}
 	switch {
+	case path == "/accounts" || strings.HasPrefix(path, "/accounts/"):
+		m.handleAccounts(w, r, strings.TrimPrefix(strings.TrimPrefix(path, "/accounts"), "/"))
 	case path == "/commands" && r.Method == http.MethodGet:
 		id := r.URL.Query().Get("session_id")
 		if !sessionIDRe.MatchString(id) {
@@ -496,7 +505,7 @@ func (m *Manager) serveSessionWS(w http.ResponseWriter, r *http.Request) {
 
 // --- CLI status / info / logout ----------------------------------------------------------------
 
-func (m *Manager) runCLI(timeout time.Duration, args ...string) ([]byte, error) {
+func (m *Manager) runCLI(acct account, timeout time.Duration, args ...string) ([]byte, error) {
 	bin, err := m.ResolveBinary()
 	if err != nil {
 		return nil, err
@@ -505,6 +514,7 @@ func (m *Manager) runCLI(timeout time.Duration, args ...string) ([]byte, error) 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = m.HomeDir
+	cmd.Env = acct.env(os.Environ())
 	procgroup.HideConsole(cmd)
 	return cmd.Output()
 }
@@ -519,14 +529,19 @@ func (m *Manager) handleStatus(w http.ResponseWriter, r *http.Request) {
 	// both start a node process; on a phone that takes seconds, so run them side by side
 	version := make(chan string, 1)
 	go func() {
-		out, err := m.runCLI(15*time.Second, "--version")
+		out, err := m.runCLI(m.defaultAccount(), 15*time.Second, "--version")
 		if err != nil {
 			version <- ""
 			return
 		}
 		version <- strings.TrimSpace(string(out))
 	}()
-	out, err := m.runCLI(20*time.Second, "auth", "status", "--json")
+	var out []byte
+	acct, err := m.activeAccount()
+	if err == nil {
+		resp["account"] = acct.name
+		out, err = m.runCLI(acct, 20*time.Second, "auth", "status", "--json")
+	}
 	if v := <-version; v != "" {
 		resp["version"] = v
 	} else if runtime.GOOS == "android" && !m.hasNativeVersion() {
@@ -544,7 +559,11 @@ func (m *Manager) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *Manager) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if _, err := m.runCLI(30*time.Second, "auth", "logout"); err != nil {
+	acct, err := m.activeAccount()
+	if err == nil {
+		_, err = m.runCLI(acct, 30*time.Second, "auth", "logout")
+	}
+	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]interface{}{"success": false, "error": err.Error()})
 		return
 	}
@@ -558,8 +577,9 @@ func (m *Manager) handleInfo(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": err.Error()})
 		return
 	}
+	acct, _ := m.activeAccount()
 	// the mode new chats start in (read fresh: settings.json may have changed since the cached initialize)
-	writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "info": info, "default_mode": m.defaultPermissionMode()})
+	writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "info": info, "default_mode": acct.defaultPermissionMode()})
 }
 
 // writeHistory streams a /history answer: the same JSON object as before ({entries, state, model_ref, success}), but

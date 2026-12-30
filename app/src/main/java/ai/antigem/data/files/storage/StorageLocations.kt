@@ -56,7 +56,7 @@ internal data class StorageLocation(val root: File, val title: String, val termu
 
     companion object {
         private val protectedHome = setOf(".ssh", ".gnupg", ".termux", ".config", ".antigem", ".antigem_bridge", ".aws", ".kube",
-            ".netrc", ".git-credentials", ".bashrc", ".profile", ".zshrc", ".codex", ".claude", ".gemini")
+            ".netrc", ".git-credentials", ".bashrc", ".profile", ".zshrc", ".codex", ".claude", ".claude-accounts", ".gemini")
 
         fun locations(ctx: Context): List<StorageLocation> = buildList {
             add(StorageLocation(LocalEnvironmentManager.termuxFilesDir(ctx), "AntiGem · Termux", true))

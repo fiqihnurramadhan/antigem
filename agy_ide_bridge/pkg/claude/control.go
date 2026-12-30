@@ -32,7 +32,7 @@ type ctrlResult struct {
 	err  error
 }
 
-func (m *Manager) startControlProc(cwd string) (*controlProc, error) {
+func (m *Manager) startControlProc(acct account, cwd string) (*controlProc, error) {
 	bin, err := m.ResolveBinary()
 	if err != nil {
 		return nil, err
@@ -44,7 +44,7 @@ func (m *Manager) startControlProc(cwd string) (*controlProc, error) {
 		"--no-session-persistence", "--setting-sources=user,project,local")
 	procgroup.HideConsole(cmd)
 	cmd.Dir = cwd
-	cmd.Env = os.Environ()
+	cmd.Env = acct.env(os.Environ())
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -158,8 +158,8 @@ func (p *controlProc) close() {
 
 // oneShot runs `initialize` followed by the given requests in a throwaway process and returns the responses of
 // the given requests in order.
-func (m *Manager) oneShot(cwd string, timeout time.Duration, reqs ...map[string]interface{}) ([]json.RawMessage, error) {
-	p, err := m.startControlProc(cwd)
+func (m *Manager) oneShot(acct account, cwd string, timeout time.Duration, reqs ...map[string]interface{}) ([]json.RawMessage, error) {
+	p, err := m.startControlProc(acct, cwd)
 	if err != nil {
 		return nil, err
 	}

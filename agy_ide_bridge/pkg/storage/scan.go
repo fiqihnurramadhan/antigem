@@ -66,7 +66,7 @@ var categories = map[string]string{
 	"node_modules": "DEPENDENCIES", ".venv": "DEPENDENCIES", "venv": "DEPENDENCIES", "vendor": "DEPENDENCIES",
 	".cache": "CACHE", ".npm": "CACHE", ".pnpm-store": "CACHE", ".yarn": "CACHE", "__pycache__": "CACHE", ".gradle": "CACHE",
 	"build": "BUILDS", "target": "BUILDS", "dist": "BUILDS", ".next": "BUILDS", ".cxx": "BUILDS",
-	".claude": "AGENTS", ".codex": "AGENTS", ".gemini": "AGENTS", ".opencode": "AGENTS", ".ollama": "MODELS",
+	".claude": "AGENTS", ".claude-accounts": "AGENTS", ".codex": "AGENTS", ".gemini": "AGENTS", ".opencode": "AGENTS", ".ollama": "MODELS",
 	"models": "MODELS", "checkpoints": "HISTORY", "sessions": "HISTORY",
 }
 

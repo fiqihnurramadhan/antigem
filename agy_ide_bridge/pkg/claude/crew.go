@@ -171,7 +171,7 @@ func (m *Manager) cliHasFlag(flag string) bool {
 	helpCache.Lock()
 	defer helpCache.Unlock()
 	if helpCache.stamp != stamp {
-		out, err := m.runCLI(20*time.Second, "--help")
+		out, err := m.runCLI(m.defaultAccount(), 20*time.Second, "--help")
 		if err != nil && len(out) == 0 {
 			return false
 		}

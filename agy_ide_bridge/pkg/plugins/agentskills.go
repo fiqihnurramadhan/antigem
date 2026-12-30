@@ -42,6 +42,8 @@ type AgentSkills struct {
 	snapshot func(r Repo, tmp string) (repoSnapshot, error)
 	// Toggles reach the agents that keep a skill's on/off state in their own running servers
 	Toggles SkillToggles
+	// ClaudeConfigDir is the config folder of the Claude account in use, "" for the first one (nil: only that one)
+	ClaudeConfigDir func() (string, error)
 }
 
 // SkillToggles connects turning skills off and on to Codex and OpenCode (their managers live in other packages).
@@ -97,10 +99,8 @@ type repoSkill struct {
 func (a *AgentSkills) skillsDir(agent string) (string, error) {
 	switch agent {
 	case "claude":
-		if d := os.Getenv("CLAUDE_CONFIG_DIR"); d != "" {
-			return filepath.Join(d, "skills"), nil
-		}
-		return filepath.Join(a.home, ".claude", "skills"), nil
+		d, err := a.claudeDir()
+		return filepath.Join(d, "skills"), err
 	case "codex":
 		if d := os.Getenv("CODEX_HOME"); d != "" {
 			return filepath.Join(d, "skills"), nil
@@ -378,7 +378,11 @@ func (a *AgentSkills) update(agent, id string) (err error) {
 func (a *AgentSkills) withState(ctx context.Context, agent string, skills []agentSkill) []agentSkill {
 	switch agent {
 	case "claude":
-		st := readJSONObject(a.claudeSettingsPath())
+		dir, err := a.claudeDir()
+		if err != nil {
+			return skills
+		}
+		st := readJSONObject(filepath.Join(dir, "settings.json"))
 		overrides, _ := st["skillOverrides"].(map[string]interface{})
 		plugins, _ := st["enabledPlugins"].(map[string]interface{})
 		for i := range skills {
@@ -468,19 +472,28 @@ func (a *AgentSkills) setEnabled(ctx context.Context, agent, id string, enabled 
 	return fmt.Errorf("Unknown agent %q", agent)
 }
 
-// claudeSettingsPath is Claude Code's user settings.json (next to its skills folder).
-func (a *AgentSkills) claudeSettingsPath() string {
-	if d := os.Getenv("CLAUDE_CONFIG_DIR"); d != "" {
-		return filepath.Join(d, "settings.json")
+// claudeDir is Claude Code's config folder: its user settings.json and, next to it, its skills folder.
+func (a *AgentSkills) claudeDir() (string, error) {
+	if a.ClaudeConfigDir != nil {
+		if d, err := a.ClaudeConfigDir(); d != "" || err != nil {
+			return d, err
+		}
 	}
-	return filepath.Join(a.home, ".claude", "settings.json")
+	if d := os.Getenv("CLAUDE_CONFIG_DIR"); d != "" {
+		return d, nil
+	}
+	return filepath.Join(a.home, ".claude"), nil
 }
 
 // setClaudeSkillOff writes (off) or clears Claude Code's switch for one skill folder; other settings stay as they are.
 func (a *AgentSkills) setClaudeSkillOff(id, kind, name string, off bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	p := a.claudeSettingsPath()
+	d, err := a.claudeDir()
+	if err != nil {
+		return err
+	}
+	p := filepath.Join(d, "settings.json")
 	st := map[string]interface{}{}
 	if data, err := os.ReadFile(p); err == nil && len(strings.TrimSpace(string(data))) > 0 {
 		if err := json.Unmarshal(data, &st); err != nil {

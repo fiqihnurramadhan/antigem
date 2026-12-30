@@ -67,7 +67,7 @@ func settings(o devicelink.Options) (*config.Config, error) {
 	if o.Identity != "" && (!directory(o.State, true) || !directory(o.Identity, true)) {
 		return nil, errors.New("private state and key directories must already exist and be writable")
 	}
-	for _, name := range []string{".antigem", ".gemini", ".config", ".ssh", ".claude", ".codex", ".local"} {
+	for _, name := range []string{".antigem", ".gemini", ".config", ".ssh", ".claude", ".claude-accounts", ".codex", ".local"} {
 		protected = append(protected, filepath.Join(home, name))
 	}
 	workspace := ""

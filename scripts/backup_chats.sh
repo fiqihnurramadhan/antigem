@@ -71,7 +71,7 @@ agent_label() {
 agent_paths() {
     case "$1" in
         agy) echo ".gemini" ;;
-        claude) printf '%s\n' ".claude" ".claude.json" ".antigem/claude-rewinds" ".antigem/claude-attachments" ;;
+        claude) printf '%s\n' ".claude" ".claude.json" ".claude-accounts" ".antigem/claude-rewinds" ".antigem/claude-attachments" ;;
         codex) echo ".codex" ;;
         opencode) printf '%s\n' ".local/share/opencode" ".config/opencode" ".antigem_bridge/opencode" ;;
         # chats, pictures and the app's dsh profile; its settings and keys (the bridge's config.json) and chat titles
@@ -86,7 +86,10 @@ agent_excludes() {
             ".gemini/*/.cache/*" ".gemini/log/*" ".gemini/*/log/*" ".gemini/*.log" ".gemini/crashes/*" \
             ".gemini/*/crashes/*" ".gemini/implicit/*" ".gemini/*/implicit/*" ;;
         claude) printf '%s\n' ".claude/local/*" ".claude/cache/*" ".claude/shell-snapshots/*" ".claude/statsig/*" \
-            ".claude/debug/*" ".claude/ide/*" ".claude/session-env/*" ".claude/downloads/*" ".claude/telemetry/*" ;;
+            ".claude/debug/*" ".claude/ide/*" ".claude/session-env/*" ".claude/downloads/*" ".claude/telemetry/*" \
+            ".claude-accounts/*/cache/*" ".claude-accounts/*/shell-snapshots/*" ".claude-accounts/*/statsig/*" \
+            ".claude-accounts/*/debug/*" ".claude-accounts/*/ide/*" ".claude-accounts/*/session-env/*" \
+            ".claude-accounts/*/downloads/*" ".claude-accounts/*/telemetry/*" ;;
         codex) printf '%s\n' ".codex/packages/*" ".codex/cache/*" ".codex/log/*" ".codex/logs_*" \
             ".codex/models_cache.json" ".codex/shell_snapshots/*" ".codex/ipc/*" ".codex/app-server-control/*" \
             ".codex/app-server-daemon/*" ".codex/tmp/*" ".codex/.tmp/*" ;;
