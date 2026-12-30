@@ -1,14 +1,16 @@
 name: Build signed APK
 
 # This fork's app with its own package ID and signing key, so each APK installs over the one before it.
-# Run it from the Actions tab. The key comes from two repository secrets:
+# Run it from the Actions tab. The APK is published as a release, and this address always gives the newest one:
+#   https://github.com/OWNER/REPO/releases/latest/download/AntiGem-Multi.apk
+# The key comes from two repository secrets:
 #   APK_KEYSTORE_BASE64    the keystore file as base64 text (line breaks do not matter)
 #   APK_KEYSTORE_PASSWORD  its password
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # to publish the release
 
 concurrency: build-apk
 
@@ -83,10 +85,12 @@ jobs:
           ANTIGEM_KEYSTORE_PASSWORD: ${{ secrets.APK_KEYSTORE_PASSWORD }}
         run: |
           ./gradlew :app:assembleDebug -PappId="$APP_ID" -PappName="$APP_NAME" -Pchroot=false --console=plain
-          apk="${APP_NAME// /-}-$(python3 scripts/release_version.py name)-$GITHUB_RUN_NUMBER.apk"
+          # the same file name every time, so the address of the newest APK stays the same
+          apk="${APP_NAME// /-}.apk"
           mkdir -p output
           cp app/build/outputs/apk/debug/antiGem-debug.apk "output/$apk"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "version=$(python3 scripts/release_version.py name)" >> "$GITHUB_OUTPUT"
 
       - name: Remove the signing key
         if: always()
@@ -100,23 +104,21 @@ jobs:
           "$apksigner" verify --print-certs "output/$APK" | tee "$RUNNER_TEMP/certs.txt"
           grep -q "certificate SHA-256 digest: $CERT_SHA256" "$RUNNER_TEMP/certs.txt"
 
-      - name: Upload the APK
-        id: upload
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ${{ steps.build.outputs.apk }}
-          path: output/${{ steps.build.outputs.apk }}
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 30
-
-      - name: Link the download
+      # The tag does not start with "v": those are AntiGem's own versions, which the "What's new" page reads.
+      - name: Publish the APK
         env:
+          GH_TOKEN: ${{ github.token }}
           APK: ${{ steps.build.outputs.apk }}
-          URL: ${{ steps.upload.outputs.artifact-url }}
+          VERSION: ${{ steps.build.outputs.version }}
         run: |
-          {
-            echo "### [Download $APK]($URL)"
-            echo
-            echo "GitHub packs it in a zip: open the zip and install the APK over the app you have. Kept for 30 days."
-          } >> "$GITHUB_STEP_SUMMARY"
+          tag="multi-$VERSION-$GITHUB_RUN_NUMBER"
+          # a run that is started again replaces the APK of its first attempt
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$tag" "output/$APK" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "output/$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+              --title "$APP_NAME $VERSION (build $GITHUB_RUN_NUMBER)" \
+              --notes "Download **$APK** below and install it over the app you have. For arm64 phones."
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$APK"
+          echo "### [Download $APK]($url)" >> "$GITHUB_STEP_SUMMARY"
