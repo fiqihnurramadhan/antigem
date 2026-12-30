@@ -109,6 +109,10 @@ android {
     // the glibc runtime of this build's CPU (assets/glibc-min-<abi>.tar.xz)
     sourceSets.getByName("main").assets.srcDir("src/abi/$targetAbi/assets")
 
+    // Your own key for every build, so each APK installs over the one before it on any machine
+    // (docs/change-package-name-and-icon.md, "Signing key"). Unset: the debug key, and release.jks for releases.
+    fun signingVariable(name: String) = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+    val ownKeystore = signingVariable("ANTIGEM_KEYSTORE")
     signingConfigs {
         create("release") {
             storeFile = file("release.jks")
@@ -116,12 +120,19 @@ android {
             keyAlias = "antigem"
             keyPassword = "123456"
         }
+        if (ownKeystore != null) create("own") {
+            storeFile = rootProject.file(ownKeystore)
+            storePassword = signingVariable("ANTIGEM_KEYSTORE_PASSWORD") ?: error("ANTIGEM_KEYSTORE is set, but ANTIGEM_KEYSTORE_PASSWORD is not")
+            keyAlias = signingVariable("ANTIGEM_KEY_ALIAS") ?: "antigem"
+            keyPassword = storePassword
+        }
     }
 
     // Separate port sets also keep the chroot, netcap and mini app offsets distinct.
     val sideBySide = releaseConfig.appId("release") != ReleaseConfig.STABLE_APP_ID
     buildTypes {
         debug {
+            if (ownKeystore != null) signingConfig = signingConfigs.getByName("own")
             buildConfigField("int", "BRIDGE_PORT", "1238")
             buildConfigField("int", "HUB_PORT", "1239")
             buildConfigField("int", "BROWSER_MCP_PORT", "8768")
@@ -135,7 +146,7 @@ android {
             buildConfigField("boolean", "HAS_CHROOT", "${hasChroot("release")}")
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(if (ownKeystore != null) "own" else "release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

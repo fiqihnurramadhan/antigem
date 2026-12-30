@@ -135,6 +135,16 @@ keytool -genkeypair -v -keystore app/release.jks -alias mykey -keyalg RSA -keysi
 Then set `storePassword`, `keyAlias` and `keyPassword` in `signingConfigs` to your values. Do not commit your keystore
 or its passwords. Debug builds use Android Studio's debug key and need nothing.
 
+Each machine has its own debug key, and Android refuses an update signed with another key: the installed app has to be
+uninstalled first, which deletes its data. To sign debug and release builds with one key on every machine, without
+editing `build.gradle.kts`, keep the keystore outside the repository and set these variables before you build:
+
+```sh
+export ANTIGEM_KEYSTORE=/path/to/my.keystore      # its key has the same password as the keystore
+export ANTIGEM_KEYSTORE_PASSWORD='...'
+export ANTIGEM_KEY_ALIAS=antigem                  # optional, this is the default
+```
+
 ---
 
 ## 6. Running next to the real AntiGem on one phone
