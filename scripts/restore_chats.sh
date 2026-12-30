@@ -227,7 +227,7 @@ echo "[5/5] Securing file permissions..."
 for d in .gemini .claude .claude-accounts .codex .local/share/opencode .config/opencode .antigem_bridge/opencode .dsh; do
     [ -d "$HOME_DIR/$d" ] && chmod 700 "$HOME_DIR/$d" 2>/dev/null || true
 done
-chmod -R go-rwx "$HOME_DIR/.gemini/antigravity-cli" "$HOME_DIR/.gemini/antigravity" "$HOME_DIR/.gemini/config" 2>/dev/null || true
+chmod -R go-rwx "$HOME_DIR/.gemini/antigravity-cli" "$HOME_DIR/.gemini/antigravity" "$HOME_DIR/.gemini/config" "$HOME_DIR/.claude-accounts" 2>/dev/null || true
 chmod 600 "$HOME_DIR"/.gemini/*token* "$HOME_DIR/.gemini/installation_id" "$HOME_DIR/.claude.json" \
     "$HOME_DIR/.claude/.credentials.json" "$HOME_DIR/.codex/auth.json" "$HOME_DIR/.local/share/opencode/auth.json" \
     "$HOME_DIR/.local/share/opencode/mcp-auth.json" "$HOME_DIR/.local/share/dsh/config.json" "$HOME_DIR/.dsh/.credentials.yaml" 2>/dev/null || true

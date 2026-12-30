@@ -260,6 +260,8 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
         }
     }
 
+    ClaudeAccountsCard(deps.account)
+
     val usageRefreshing by deps.account.isRefreshingUsage.collectAsState()
     val usageError by deps.account.usageError.collectAsState()
     val usageUpdatedAt by deps.account.usageUpdatedAt.collectAsState()

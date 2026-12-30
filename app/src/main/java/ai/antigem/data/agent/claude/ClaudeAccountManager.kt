@@ -16,7 +16,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ai.antigem.i18n.L
 
-/** Claude Code account: CLI/auth status, plan usage, OAuth sign-in and sign-out (all through the bridge). */
+/**
+ * Claude Code account: CLI/auth status, plan usage, OAuth sign-in and sign-out (all through the bridge). With several
+ * accounts, all of these are about the active one.
+ */
 class ClaudeAccountManager(
     private val scope: CoroutineScope,
     private val client: ClaudeBridgeClient
@@ -51,6 +54,15 @@ class ClaudeAccountManager(
 
     /** Called after sign-in / sign-out so model info and chats refresh. */
     var onAccountChanged: () -> Unit = {}
+
+    private val _accounts = MutableStateFlow<List<ClaudeAccount>>(emptyList())
+    /** Every account, the first one ahead; empty until known and on a bridge without accounts (an older one, a PC). */
+    val accounts: StateFlow<List<ClaudeAccount>> = _accounts.asStateFlow()
+
+    val activeAccount: ClaudeAccount? get() = _accounts.value.find { it.active }
+
+    /** Called when another account became the active one: everything loaded from the account before is outdated. */
+    var onAccountSwitched: () -> Unit = {}
 
     /** One status for the UI: the last check plus any sign-in in progress. */
     val state: StateFlow<ClaudeStatus> = combine(_status, _failure, _login, _checking) { st, failure, login, checking ->
@@ -90,11 +102,8 @@ class ClaudeAccountManager(
                     _status.value = it
                     _failure.value = null
                     _statusError.value = it.auth_error?.let { e -> L.agent.claudeAccountManager.couldNotReadTheSignIn(e) }
-                    if (it.installed && it.auth?.loggedIn == true) refreshUsage(false) else {
-                        _usage.value = null
-                        _usageError.value = null
-                        _usageUpdatedAt.value = 0L
-                    }
+                    if (it.installed && it.auth?.loggedIn == true) refreshUsage(false) else clearUsage()
+                    refreshAccounts()
                 }
                 .onFailure {
                     val failure = classify(it)
@@ -105,7 +114,60 @@ class ClaudeAccountManager(
                         else -> it.message ?: L.agent.claudeAccountManager.statusCheckFailed
                     }
                 }
-            _checking.value = false
+            // (not when the accounts showed a switch, which started a new check)
+            if (isActive) _checking.value = false
+        }
+    }
+
+    private fun clearUsage() {
+        _usage.value = null
+        _usageError.value = null
+        _usageUpdatedAt.value = 0L
+    }
+
+    /** The list also changes with each sign-in and sign-out (e-mail), so it is read along with the status. */
+    private suspend fun refreshAccounts() {
+        client.accounts()
+            .onSuccess { acceptAccounts(if (it.success) it.accounts else emptyList()) }
+            .onFailure { if (it is ClaudeBridgeOutdatedException) acceptAccounts(emptyList()) }
+    }
+
+    private fun acceptAccounts(list: List<ClaudeAccount>) {
+        val known = _accounts.value.isNotEmpty() && list.isNotEmpty()
+        val before = activeAccount?.name
+        _accounts.value = list
+        val now = activeAccount
+        activeDir = now?.path?.ifBlank { null } ?: DEFAULT_DIR
+        if (!known || now?.name == before) return
+        // nothing of the other account may stay on screen under this one's name
+        usageJob?.cancel()
+        clearUsage()
+        _status.value = null
+        refreshStatus()
+        onAccountSwitched()
+    }
+
+    fun addAccount(name: String, done: (added: Boolean) -> Unit) = changeAccounts("add", name, done)
+
+    fun useAccount(name: String) = changeAccounts("use", name)
+
+    fun removeAccount(name: String) = changeAccounts("remove", name)
+
+    private fun changeAccounts(action: String, name: String, done: (Boolean) -> Unit = {}) {
+        if (_isBusy.value) return
+        _isBusy.value = true
+        scope.launch {
+            val result = client.accountAction(action, name)
+            _isBusy.value = false
+            val list = result.getOrNull()?.takeIf { it.success }?.accounts
+            if (list != null) {
+                acceptAccounts(list)
+                if (action != "remove") activeAccount?.let { _messages.tryEmit(L.agent.claudeAccountManager.newChatsUse(it.label)) }
+            } else {
+                val error = result.getOrNull()?.error ?: result.exceptionOrNull()?.message ?: L.agent.claudeAccountManager.cannotReachTheBridge
+                _messages.tryEmit(L.agent.claudeAccountManager.couldNotChangeAccount(error))
+            }
+            done(list != null)
         }
     }
 
@@ -262,5 +324,13 @@ class ClaudeAccountManager(
         _isBusy.value = false
         refreshStatus()
         onAccountChanged()
+    }
+
+    companion object {
+        private const val DEFAULT_DIR = "~/.claude"
+
+        /** Config folder of the active account, for code that writes a file into it without this manager. */
+        @Volatile var activeDir: String = DEFAULT_DIR
+            private set
     }
 }

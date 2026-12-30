@@ -29,7 +29,7 @@ func (m *Manager) CheckRelease(ctx context.Context) cliutil.Release {
 			expected += ".exe"
 		}
 		var settings struct{ AutoUpdateChannel string }
-		if data, err := os.ReadFile(m.settingsPath()); err == nil && json.Unmarshal(data, &settings) == nil && settings.AutoUpdateChannel == "stable" {
+		if data, err := os.ReadFile(filepath.Join(m.defaultAccount().dir, "settings.json")); err == nil && json.Unmarshal(data, &settings) == nil && settings.AutoUpdateChannel == "stable" {
 			channel = "stable"
 		}
 	}

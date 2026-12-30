@@ -470,11 +470,19 @@ private fun claudeUsage(backend: ClaudeChatBackend): RequestUsage {
 
 /** Context window usage of the open chat (the `/context` command). */
 @Composable
-fun ClaudeContextDropdown(expanded: Boolean, backend: ClaudeChatBackend, onDismiss: () -> Unit) {
+fun ClaudeContextDropdown(expanded: Boolean, backend: ClaudeChatBackend, account: ClaudeAccountManager, onDismiss: () -> Unit) {
     ContextDropdown(expanded, onDismiss, onRefresh = { backend.refreshContextUsage() }) {
         val ctx by backend.contextUsage.collectAsState()
         LaunchedEffect(backend) { backend.refreshContextUsage() }
         ContextReading(claudeUsage(backend), hasChatMessages(backend.messages))
+        // which account this chat runs on, when there is more than one
+        val accounts by account.accounts.collectAsState()
+        val chatAccounts by backend.chatAccounts.collectAsState()
+        val chat by backend.currentConversation.collectAsState()
+        val name = chatAccounts[chat?.id]
+        if (accounts.size > 1) accounts.find { if (name != null) it.name == name else it.active }?.let {
+            ContextTokenRow(L.common.account, it.label)
+        }
         val c = ctx
         if (c != null) {
             HorizontalDivider(Modifier.padding(vertical = 4.dp))

@@ -853,7 +853,7 @@ func (m *Manager) handleCLIJob(w http.ResponseWriter, r *http.Request, action st
 		return
 	}
 	cmd.Dir = m.HomeDir
-	cmd.Env = os.Environ()
+	cmd.Env = m.defaultAccount().env(os.Environ()) // every account runs the same CLI
 	procgroup.HideConsole(cmd)
 	cmd.Stdout = nj
 	cmd.Stderr = nj

@@ -14025,7 +14025,19 @@
     "desktopNav.done": "Done",
     "chat.btw.firstMessage": "Send a message in this chat before asking a side question.",
     "chat.btw.codexHint": "Open a temporary Codex side chat with this chat’s context and permissions",
-    "chat.btw.codexTools": "Follow-ups stay here. Codex can use tools and change files under your current permissions."
+    "chat.btw.codexTools": "Follow-ups stay here. Codex can use tools and change files under your current permissions.",
+    "claude.accountsCard.claudeAccounts": "Claude accounts",
+    "claude.accountsCard.intro": "Use several Claude accounts here. New chats use the active account. A chat that already has messages stays on its own account.",
+    "claude.accountsCard.notSignedIn": "Not signed in",
+    "claude.accountsCard.addTitle": "Add a Claude account",
+    "claude.accountsCard.addText": "Your settings, skills, commands and MCP servers are copied from the active account. Plugins, chats and the sign-in are not. You sign in next.",
+    "claude.accountsCard.nameHint": "1 to 32 letters, digits, - or _, for example work",
+    "claude.accountsCard.deleteTitle": "Delete the account {name}?",
+    "claude.accountsCard.deleteText": "Its sign-in, settings, skills and chats are deleted from here. The account itself at Anthropic is not changed. This can't be undone.",
+    "claude.accountsCard.deleteAccount": "Delete account",
+    "claude.accountsCard.accountName": "Account: {name}",
+    "agent.claudeAccountManager.newChatsUse": "New Claude chats now use {name}",
+    "agent.claudeAccountManager.couldNotChangeAccount": "Couldn't change the account: {error}"
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

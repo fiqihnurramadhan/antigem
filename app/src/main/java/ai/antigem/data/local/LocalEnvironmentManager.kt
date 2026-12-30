@@ -392,6 +392,20 @@ object LocalEnvironmentManager {
                 |    echo "The glibc runtime is missing (${'$'}LOADER). Reopen AntiGem to restore it." >&2
                 |    exit 127
                 |fi
+                |# In a terminal, use the account that is active in AntiGem. The bridge has chosen one itself (ANTIGEM_CLAUDE_ACCOUNT).
+                |ACCOUNTS_DIR="$home/.claude-accounts"
+                |if [ -z "${'$'}CLAUDE_CONFIG_DIR${'$'}ANTIGEM_CLAUDE_ACCOUNT" ] && [ -f "${'$'}ACCOUNTS_DIR/.default" ]; then
+                |    ACCOUNT=""
+                |    read -r ACCOUNT < "${'$'}ACCOUNTS_DIR/.default"
+                |    if [ "${'$'}ACCOUNT" != default ]; then
+                |        if [[ ! "${'$'}ACCOUNT" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*${'$'} ]] || [ ! -d "${'$'}ACCOUNTS_DIR/${'$'}ACCOUNT" ]; then
+                |            echo "The active Claude account no longer exists. Choose one in AntiGem: Settings > Claude Code > Account & CLI." >&2
+                |            exit 1
+                |        fi
+                |        export CLAUDE_CONFIG_DIR="${'$'}ACCOUNTS_DIR/${'$'}ACCOUNT"
+                |        export ANTHROPIC_CONFIG_DIR="${'$'}CLAUDE_CONFIG_DIR/anthropic"
+                |    fi
+                |fi
                 |# termux-exec is a bionic library: it must not be preloaded into the glibc process
                 |unset LD_PRELOAD
                 |${shimLine}exec "${'$'}LOADER" --library-path "${'$'}GLIBC_LIB" "${'$'}TARGET" "${'$'}@"

@@ -269,7 +269,7 @@ Proposed groups for [DL10](../device_link_guide/DL10.md) and later capability ph
 
 | ID | Feature owner | Android evidence | Desktop disposition and evidence |
 |---|---|---|---|
-| `ACCOUNT` | [17](17.md) | Pending | Pending |
+| `ACCOUNT` | [17](17.md) | Claude accounts: `HOST`, kept by the connected bridge in `~/.claude-accounts`. Hidden when it has no `/api/claude/accounts`. Default is the existing sign-in only. Device check pending. | Pending. The VS Code extension bridge has no accounts endpoint. |
 | `DEFAULTS` | [17](17.md) | Pending | Pending |
 | `PROVIDERS` | [17](17.md) | Pending | Pending |
 | `PERMISSIONS` | [17](17.md) | Pending | Pending |

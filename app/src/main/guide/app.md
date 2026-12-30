@@ -148,6 +148,14 @@ Open Settings → Agents → Global context. Under Your context, tap Add or open
 Choose Add variable in the picker to create text or a Bash script reference. Save and insert saves the variable for all entries, even if you later discard the draft. Edit or delete saved variables under Context variables.
 Fill context variables applies to all regular chats. With it off, placeholders stay as written. Jarvis keeps placeholders. Tap Preview draft to see current values before saving the entry. Scripts run on send when enabled. To include a script’s output in the preview, tap Run script preview only for a script you trust. Tap Close, then Save to keep the entry.
 
+## Use several Claude accounts
+Open Settings → Claude Code → Account & CLI and scroll to **Claude accounts**. Tap **Add account**, enter a short name such as `work` and tap **Add**. The new account becomes active and the sign-in opens. Your settings, skills, commands and MCP servers are copied to it. Plugins, chats and sign-ins are not.
+Tap **Switch** beside an account to make it active. New chats, plan usage and the Claude settings pages then use it. A chat that already has messages stays on its own account, also while it is replying. To see which account a chat uses, tap **Context** above its message box. AntiGem never switches accounts by itself.
+The list is also under **Accounts** in the profile sheet: open Claude Code and tap **Switch**.
+In AntiGem's terminal, `claude` uses the active account. In the Ubuntu environment or on a connected computer, `claude` in a terminal uses the first account.
+To delete an added account, switch to another one and tap the trash icon. This deletes its sign-in, settings, skills and chats from this device. The **Default** account can't be deleted, but you can sign out of it.
+If **Claude accounts** is missing, the connected server is older or is a computer without this feature.
+
 ## Which agent to configure
 Antigravity uses the agy hub. Check the account, CLI and connection. Its cloud chats run on a separate machine. A phone file path alone cannot give that machine a file.
 Claude Code uses the Claude CLI. Check sign-in or provider credentials, chat defaults, permission rules and memory in its own settings.

@@ -760,7 +760,8 @@ fun ChatScreen(
     // sign-out, show the sign-in (as after a fresh start) instead of only the error; custom-provider chats need no login
     val claudeNeedsLogin by claudeBackend.needsLogin.collectAsState()
     LaunchedEffect(claudeNeedsLogin, claudeChatState) {
-        if (claudeNeedsLogin && isClaudeChat && claudeChatState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT) showClaudeLogin = true
+        if (claudeNeedsLogin && isClaudeChat && claudeChatState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT &&
+            claudeBackend.isOnActiveAccount(currentConv?.id)) showClaudeLogin = true
     }
     val openClaudeSetup = {
         navigation.settings(SettingsLaunch(SettingsRoute.Claude(ai.antigem.ui.claude.ClaudeSettingsPage.ACCOUNT)))
@@ -3675,7 +3676,7 @@ fun ChatScreen(
         AgyContextDropdown(showAgyContext, agyContextUsage?.usage, currentModel.contextLimit, agyCompact,
             hasMessages = messages.isNotEmpty()) { showAgyContext = false }
     } else if (isClaudeChat) {
-        ai.antigem.ui.claude.ClaudeContextDropdown(showClaudeContext, viewModel.claudeBackend) { showClaudeContext = false }
+        ai.antigem.ui.claude.ClaudeContextDropdown(showClaudeContext, viewModel.claudeBackend, viewModel.claudeAccount) { showClaudeContext = false }
     }
 
     SideQuestionSheet(viewModel.sideQuestions, currentConv, windowVisible)
@@ -3693,6 +3694,7 @@ fun ChatScreen(
                 drawerState.close()
                 if (customAgy) openAgyProvider() else navigation.settings(SettingsLaunch(SettingsSection.ANTIGRAVITY))
             },
+            claudeAccounts = viewModel.claudeAccount,
             onClaudeSignOut = { viewModel.claudeAccount.logout() },
             onClaudeSettings = {
                 drawerState.close()

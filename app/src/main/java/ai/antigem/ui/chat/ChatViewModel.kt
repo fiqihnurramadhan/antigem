@@ -2714,6 +2714,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             claudeBackend.refreshInfo(force = true)
             viewModelScope.launch { claudeBackend.refreshSessions() }
         }
+        claudeAccount.onAccountSwitched = {
+            claudeBackend.dropLiveRateLimits()
+            claudeConfig.onAccountSwitched()
+            viewModelScope.launch { claudeBackend.refreshSessions() }
+        }
+        claudeBackend.activeAccount = { claudeAccount.activeAccount?.name }
         claudeBackend.onTurnFinished = { claudeAccount.refreshUsage(force = false) }
         claudeAccount.onFreshUsage = { claudeBackend.dropLiveRateLimits() }
         claudeConfig.onSettingsChanged = {

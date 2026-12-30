@@ -92,7 +92,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
         RepoSetupKind.PLUGINS -> "Install only its plugin(s) or plugin marketplace, with the MCP servers they include. Skip loose skills."
     }
     val skills = when (agent) {
-        AgentKind.CLAUDE -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.claude/skills/<skill-name>/"
+        AgentKind.CLAUDE -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.claude/skills/<skill-name>/ (if the variable CLAUDE_CONFIG_DIR is set: \$CLAUDE_CONFIG_DIR/skills/<skill-name>/)"
         AgentKind.CODEX -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.codex/skills/<skill-name>/"
         AgentKind.AGY -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.gemini/antigravity/skills/<skill-name>/"
         AgentKind.OPENCODE -> "copy each skill folder (the folder holding SKILL.md, with all its files) to ~/.config/opencode/skills/<skill-name>/"
@@ -102,7 +102,7 @@ fun repoSetupPrompt(source: String, agent: AgentKind, kind: RepoSetupKind): Stri
     val plugins = when (agent) {
         AgentKind.CLAUDE -> listOf(
             "A plugin marketplace (.claude-plugin/marketplace.json): `claude plugin marketplace add <owner/repo>`, then `claude plugin install <plugin>@<marketplace>` for each plugin wanted.",
-            "A single plugin without a marketplace (only .claude-plugin/plugin.json): copy the plugin folder to ~/.claude/skills/<plugin-name>/ (Claude Code loads it as <plugin-name>@skills-dir).",
+            "A single plugin without a marketplace (only .claude-plugin/plugin.json): copy the plugin folder to ~/.claude/skills/<plugin-name>/, or \$CLAUDE_CONFIG_DIR/skills/<plugin-name>/ if that variable is set (Claude Code loads it as <plugin-name>@skills-dir).",
             "Check with `claude plugin list`."
         )
         AgentKind.CODEX -> listOf(

@@ -60,6 +60,7 @@ fun ClaudeLoginDialog(account: ClaudeAccountManager, onDismiss: () -> Unit) {
     val login by account.login.collectAsState()
     val busy by account.isBusy.collectAsState()
     val status by account.status.collectAsState()
+    val accounts by account.accounts.collectAsState()
     var useCode by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var openedFor by remember { mutableStateOf<String?>(null) }
@@ -90,6 +91,9 @@ fun ClaudeLoginDialog(account: ClaudeAccountManager, onDismiss: () -> Unit) {
         title = { Text(L.claude.login.signInToClaudeCode, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (accounts.size > 1) accounts.find { it.active }?.let {
+                    Text(L.claude.accountsCard.accountName(it.label), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                }
                 val l = login
                 if (l == null) {
                     Text(

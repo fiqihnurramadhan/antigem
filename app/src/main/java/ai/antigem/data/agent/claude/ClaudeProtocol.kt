@@ -379,6 +379,8 @@ data class ClaudeSessionSummary(
     val live: Boolean = false,
     val busy: Boolean = false,
     val archived: Boolean = false,
+    /** The added account the chat runs on, empty = the first one ([ClaudeAccount]). */
+    val account: String = "",
     /** A subagent's transcript (read-only), started by chat or subagent [parent_id]; [agent_type] e.g. "Explore". */
     val subagent: Boolean = false,
     val parent_id: String = "",
@@ -508,6 +510,38 @@ data class ClaudeCliStatus(
     val auth_error: String? = null,
     val error: String? = null
 )
+
+/** One Claude sign-in with its own settings, skills and chats; [path] is its config folder ("~/.claude" for the first one). */
+@Serializable
+data class ClaudeAccount(
+    val name: String,
+    val active: Boolean = false,
+    val signed_in: Boolean = false,
+    val email: String? = null,
+    val organization: String? = null,
+    val path: String = ""
+) {
+    /** The first account: always there, can't be deleted. */
+    val isDefault: Boolean get() = name == DEFAULT
+    val label: String get() = if (isDefault) ai.antigem.i18n.L.common.default else name
+
+    companion object {
+        const val DEFAULT = "default"
+        private val NAME = Regex("[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
+
+        fun isValidName(name: String) = NAME.matches(name) && !name.equals(DEFAULT, ignoreCase = true)
+    }
+}
+
+@Serializable
+data class ClaudeAccountsResponse(
+    val success: Boolean = false,
+    val accounts: List<ClaudeAccount> = emptyList(),
+    val error: String? = null
+)
+
+@Serializable
+data class ClaudeAccountRequest(val name: String)
 
 @Serializable
 data class BridgeSimpleResponse(

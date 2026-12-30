@@ -79,6 +79,22 @@ class ClaudeConfigManager(
         }
     }
 
+    /** Another Claude account is active: its settings replace the loaded ones before anything can be saved again. */
+    fun onAccountSwitched() {
+        scope.launch {
+            settingsMutex.withLock {
+                _settings.value = null
+                client.settings().onSuccess(::acceptSettings).onFailure { _settingsError.value = it.message }
+            }
+            onSettingsChanged()
+        }
+        if (mcpServers.value.isNotEmpty()) loadMcp(null)
+        if (_plugins.value != null) {
+            _plugins.value = null
+            loadPlugins()
+        }
+    }
+
     private fun acceptSettings(response: ClaudeSettingsResponse) {
         if (response.path.isNotBlank()) _settingsPath.value = response.path
         if (response.success) _settings.value = response.settings
@@ -113,8 +129,12 @@ class ClaudeConfigManager(
     private fun updateSettings(feedback: String = L.agent.claudeConfigManager.saved, change: (JsonObject) -> JsonObject) {
         scope.launch {
             settingsMutex.withLock {
-                val next = change(_settings.value ?: JsonObject(emptyMap()))
-                writeSettings(next, feedback)?.let { _messages.tryEmit(it) }
+                // never save over a file that was not read: only the changed key would be left of it
+                if (_settings.value == null) client.settings().onSuccess(::acceptSettings).onFailure { _settingsError.value = it.message }
+                val current = _settings.value
+                val problem = if (current != null) writeSettings(change(current), feedback)
+                else L.agent.claudeConfigManager.saveFailedError(_settingsError.value)
+                problem?.let { _messages.tryEmit(it) }
             }
         }
     }

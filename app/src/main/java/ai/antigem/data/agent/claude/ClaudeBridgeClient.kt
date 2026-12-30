@@ -90,6 +90,14 @@ class ClaudeBridgeClient(
 
     suspend fun logout(): Result<BridgeSimpleResponse> = post("/auth/logout")
 
+    suspend fun accounts(): Result<ClaudeAccountsResponse> = get("/accounts")
+
+    /** action: add | use | remove; the answer is the new list. */
+    suspend fun accountAction(action: String, name: String): Result<ClaudeAccountsResponse> = call(
+        Request.Builder().url(url("/accounts/$action"))
+            .post(ClaudeJson.encodeToString(ClaudeAccountRequest(name)).toRequestBody(jsonType)).build(), slowClient
+    )
+
     suspend fun listSessions(): Result<ClaudeSessionListResponse> =
         get<ClaudeSessionListResponse>("/sessions").map(::expandSubagentRuns)
 

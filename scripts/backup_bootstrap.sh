@@ -106,6 +106,8 @@ if [ "$INCLUDE_SECRETS" != 1 ]; then
         "home/.gemini/*oauth*"
         "home/.gemini/*token*"
         "*/.claude/.credentials.json"
+        "*/.claude-accounts/*/.credentials.json"
+        "*/.claude-accounts/*/anthropic/*"
         "*/.codex/auth.json"
         "*/.local/share/opencode/auth.json"
         "*/.local/share/opencode/mcp-auth.json"
@@ -131,6 +133,8 @@ if [ "$INCLUDE_SECRETS" != 1 ]; then
         "home/.claude/agy_providers/*.settings.json"
         # agent configs with this phone's tools key (X-Device-Id) in their MCP entries
         "home/.claude.json"
+        "home/.claude-accounts/*/.claude.json*"
+        "home/.claude-accounts/*/backups/*"
         "home/.gemini/config/mcp_config.json"
         "home/.gemini/antigravity/mcp_config.json"
         "*/.gemini/*/antigem_disabled_mcp.json"

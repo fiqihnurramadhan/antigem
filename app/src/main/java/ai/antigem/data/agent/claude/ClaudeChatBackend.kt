@@ -202,6 +202,19 @@ class ClaudeChatBackend(
         _rateLimits.value = emptyMap()
     }
 
+    private val _chatAccounts = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Chat id → name of the [ClaudeAccount] it runs on; a chat without messages is not in it (it uses the active one). */
+    val chatAccounts: StateFlow<Map<String, String>> = _chatAccounts.asStateFlow()
+
+    /** Name of the active account, null when there are none (set by the ViewModel). */
+    var activeAccount: () -> String? = { null }
+
+    /** False for a chat of another account than the active one: its limits and sign-in are not the ones the app shows. */
+    fun isOnActiveAccount(chatId: String?): Boolean {
+        val active = activeAccount() ?: return true
+        return (_chatAccounts.value[chatId] ?: return true) == active
+    }
+
     private val _sessionCost = MutableStateFlow(0.0)
     val sessionCost: StateFlow<Double> = _sessionCost.asStateFlow()
 
@@ -1534,6 +1547,7 @@ class ClaudeChatBackend(
 
     suspend fun refreshSessions() {
         client.listSessions().onSuccess { resp ->
+            _chatAccounts.value = resp.sessions.associate { it.id to it.account.ifEmpty { ClaudeAccount.DEFAULT } }
             val fromBridge = resp.sessions.map { s ->
                 Conversation(
                     id = s.id,
@@ -2166,7 +2180,7 @@ class ClaudeChatBackend(
         if (reading?.compacted == true && _cacheInfo.value?.compacted != true) clearUsage()
         _cacheInfo.value = reading
         // identity check: each rate-limit event builds a new map, so only the dropped one stays hidden
-        if (transcript.rateLimits.isNotEmpty() && transcript.rateLimits !== supersededLimits) _rateLimits.value = transcript.rateLimits
+        if (transcript.rateLimits.isNotEmpty() && transcript.rateLimits !== supersededLimits && isOnActiveAccount(attachedId)) _rateLimits.value = transcript.rateLimits
         if (transcript.sessionCostUsd > 0) _sessionCost.value = transcript.sessionCostUsd
         _needsLogin.value = transcript.needsLogin
         transcript.sessionModel?.let { _activeModel.value = it }

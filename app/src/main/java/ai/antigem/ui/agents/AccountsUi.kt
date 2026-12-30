@@ -1,5 +1,6 @@
 package ai.antigem.ui.agents
 
+import ai.antigem.data.agent.claude.ClaudeAccountManager
 import ai.antigem.data.agent.claude.ClaudeCliStatus
 import ai.antigem.data.agent.codex.CodexAccount
 import ai.antigem.data.remote.AgyHubClient
@@ -92,6 +93,8 @@ fun AccountsDialog(
     onClaudeSignOut: () -> Unit,
     onClaudeSettings: () -> Unit,
     onDismiss: () -> Unit,
+    /** Claude's accounts, to switch between them (null: not offered). */
+    claudeAccounts: ClaudeAccountManager? = null,
     openCode: AgentStatusEntry? = null,
     /** Version, connected providers, model count. */
     openCodeFacts: List<String> = emptyList(),
@@ -111,6 +114,9 @@ fun AccountsDialog(
     var confirmSignOut by remember { mutableStateOf<AgentKind?>(null) }
     // Antigravity saved accounts (save / switch / add / delete) in a popup, without going through Settings
     var showAgyAccounts by remember { mutableStateOf(false) }
+    // the same for Claude; its list is empty when the connected bridge has no accounts
+    var showClaudeAccounts by remember { mutableStateOf(false) }
+    val claudeList = claudeAccounts?.accounts?.collectAsState()?.value.orEmpty()
     val provider by ai.antigem.data.agent.agy.AgyProvider.state.collectAsState()
     val customAgy = (provider.enabled || provider.pending) && ai.antigem.data.agent.agy.AgyProvider.local()
     val profiles = listOfNotNull(
@@ -140,6 +146,7 @@ fun AccountsDialog(
             Profile(
                 entry,
                 facts = listOfNotNull(
+                    claudeList.takeIf { it.size > 1 }?.find { it.active }?.label,
                     auth?.subscriptionType?.takeIf { signedIn }?.let { claudePlanLabel(it) },
                     claudeStatus?.version?.substringBefore(" ")?.let { "CLI $it" }
                 ),
@@ -206,7 +213,11 @@ fun AccountsDialog(
                         profile = profile,
                         expanded = expanded == agent,
                         onToggle = { expanded = if (expanded == agent) null else agent },
-                        onSwitch = if (customAgy) null else ({ showAgyAccounts = true }),
+                        onSwitch = when {
+                            agent == AgentKind.AGY && !customAgy -> ({ showAgyAccounts = true })
+                            agent == AgentKind.CLAUDE && claudeList.isNotEmpty() -> ({ showClaudeAccounts = true })
+                            else -> null
+                        },
                         onCancelSignIn = onAgyCancelSignIn,
                         onSignOut = { confirmSignOut = agent },
                         onDismiss = onDismiss
@@ -215,21 +226,10 @@ fun AccountsDialog(
             }
         }
     }
-    if (!customAgy && showAgyAccounts && agy != null) {
-        Dialog(onDismissRequest = { showAgyAccounts = false }) {
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp)) {
-                    // same card as Settings > Antigravity > Account & CLI: save, switch, add, delete, with its prompts
-                    AgyAccountsCard(agy, agyAuth)
-                    TextButton(onClick = { showAgyAccounts = false }, modifier = Modifier.align(Alignment.End)) { Text(L.common.close) }
-                }
-            }
-        }
+    // the same cards as in Settings > Account & CLI: switch, add, delete, with their prompts
+    if (!customAgy && showAgyAccounts && agy != null) AccountsPopup({ showAgyAccounts = false }) { AgyAccountsCard(agy, agyAuth) }
+    if (showClaudeAccounts && claudeAccounts != null) AccountsPopup({ showClaudeAccounts = false }) {
+        ai.antigem.ui.claude.ClaudeAccountsCard(claudeAccounts)
     }
     confirmSignOut?.let { agent ->
         ConfirmSignOutDialog(
@@ -250,6 +250,23 @@ fun AccountsDialog(
             },
             onDismiss = { confirmSignOut = null }
         )
+    }
+}
+
+@Composable
+private fun AccountsPopup(onDismiss: () -> Unit, card: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp)) {
+                card()
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text(L.common.close) }
+            }
+        }
     }
 }
 
@@ -356,7 +373,7 @@ private fun ProfileRow(
                         if (agy && onSwitch != null && entry.pending) AccountAction(L.common.cancel, onClick = onCancelSignIn)
                     }
                 }
-                if (agy && onSwitch != null) {
+                if (onSwitch != null) {
                     AccountAction(L.agents.agyAccountsUi.switch, Icons.Outlined.SwitchAccount, primary = entry.isReady, onClick = onSwitch)
                 }
                 AccountAction(L.common.settings, Icons.Outlined.Settings) {

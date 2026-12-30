@@ -30,6 +30,10 @@
 
 ---
 
+> **This is a fork of [AntiGem](https://github.com/antigem/antigem) with several Claude Code accounts**
+>
+> Add accounts and switch between them in **Settings → Claude Code → Account & CLI**. Each account has its own sign-in, settings and chats, in `~/.claude-accounts/NAME`. Your current sign-in stays the first account. Everything else is AntiGem by its authors, under the same [GPL-3.0 license](LICENSE). The download links below lead to the original app, which doesn't have this feature: build this one [from source](#building-from-source).
+
 > **A small confession about the UI**
 >
 > Every night I look at AntiGem and think, “I finally nailed the design.” Every morning I open it and think, “Who made this button so ugly?” I checked `git blame`. It’s me. Again.
